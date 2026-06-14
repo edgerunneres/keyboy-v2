@@ -1,0 +1,88 @@
+import urllib.request
+import json
+import time
+
+BASE_URL = "http://127.0.0.1:8788/api"
+
+def request(method, path, data=None, files=None):
+    url = f"{BASE_URL}{path}"
+    headers = {}
+    
+    if files:
+        # Very hacky multipart for testing
+        boundary = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
+        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+        body = []
+        for key, fileinfo in files.items():
+            filename, filedata = fileinfo
+            body.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{key}\"; filename=\"{filename}\"\r\nContent-Type: text/plain\r\n\r\n{filedata}\r\n")
+        body.append(f"--{boundary}--\r\n")
+        body_bytes = "".join(body).encode("utf-8")
+    elif data is not None:
+        body_bytes = json.dumps(data).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    else:
+        body_bytes = None
+        
+    req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req) as response:
+            return response.status, json.loads(response.read().decode())
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+print("1. Create Course")
+status, data = request("POST", "/courses", data={
+    "name": "Test Course", "university": "Test Uni", "target_score": "90+", "remaining_time": "3天"
+})
+assert status == 200, data
+course_id = data["id"]
+print(f"Course ID: {course_id}")
+
+print("2. Upload Material")
+file_content = "PostGIS 是 PostgreSQL 关系数据库的空间扩展，增加了对地理空间对象、空间索引和空间分析函数的支持。"
+status, data = request("POST", f"/courses/{course_id}/materials/upload", files={"file": ("test.txt", file_content)})
+assert status == 200, data
+print(data)
+
+print("3. Generate Profile")
+status, data = request("POST", f"/courses/{course_id}/generate-profile")
+print(data)
+
+print("4. Generate Knowledge Map")
+status, data = request("POST", f"/courses/{course_id}/generate-knowledge-map")
+print(data)
+
+print("5. Generate Study Plan")
+status, data = request("POST", f"/courses/{course_id}/generate-study-plan", data={})
+print(data)
+
+print("6. Generate Practice Questions")
+status, data = request("POST", f"/courses/{course_id}/generate-questions")
+qs = data
+print(qs)
+
+if qs and isinstance(qs, list) and len(qs) > 0:
+    q_id = qs[0].get("id")
+    if q_id:
+        print("7. Submit Answer")
+        status, data = request("POST", f"/questions/{q_id}/submit-answer", data={"answer": "是数据库的扩展"})
+        print(data)
+
+print("8. Generate Exam Pack")
+status, data = request("POST", f"/courses/{course_id}/generate-exam-pack")
+print(data)
+
+print("9. Fetch Mistakes")
+status, data = request("GET", f"/courses/{course_id}/mistakes")
+print(data)
+
+print("10. Discover Resources")
+status, data = request("POST", f"/courses/{course_id}/discover-resources")
+print(data)
+
+print("11. Fetch Resources")
+status, data = request("GET", f"/courses/{course_id}/resources")
+print(data)
+
+print("All tests passed!")

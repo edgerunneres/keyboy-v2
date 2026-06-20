@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>KeyBoy V3 - 顶级复习引擎</title>
     <link rel="manifest" href="manifest.json">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,22 +13,42 @@
         <!-- Sidebar -->
         <aside class="sidebar" id="main-sidebar">
             <div class="logo">
-                <span class="logo-icon">✨</span>
-                <span class="logo-text text-gradient">KeyBoy</span>
+                <span class="logo-icon">K</span>
+                <span class="logo-lockup">
+                    <span class="logo-text">KeyBoy</span>
+                    <span class="logo-kicker">Exam Operating System</span>
+                </span>
             </div>
             <nav class="nav-menu">
-                <a href="#" class="nav-item active" data-target="home">🏠 主页</a>
-                <a href="#" class="nav-item" data-target="dashboard">⚡ 指挥中心</a>
-                <a href="#" class="nav-item" data-target="materials">📁 知识库</a>
-                <a href="#" class="nav-item" data-target="knowledge-map">🗺️ 知识地图</a>
-                <a href="#" class="nav-item" data-target="study-plan">📅 突击计划</a>
-                <a href="#" class="nav-item" data-target="practice">🧠 沉浸式刷题</a>
-                <a href="#" class="nav-item" data-target="mistakes">📓 错题靶场</a>
-                <a href="#" class="nav-item" data-target="resources">🌐 资源寻宝</a>
-                <a href="#" class="nav-item" data-target="exam-pack">🖨️ 考前抢救包</a>
+                <div class="nav-section">
+                    <p class="nav-section-label">学习主线</p>
+                    <a href="#" class="nav-item" data-target="dashboard" data-title="指挥中心"><span class="nav-index">01</span><span>指挥中心</span></a>
+                    <a href="#" class="nav-item" data-target="materials" data-title="知识库"><span class="nav-index">02</span><span>知识库</span></a>
+                    <a href="#" class="nav-item" data-target="source-chat" data-title="资料问答"><span class="nav-index">03</span><span>资料问答</span></a>
+                    <a href="#" class="nav-item" data-target="learning-loop" data-title="自适应复习"><span class="nav-index">04</span><span>自适应复习</span></a>
+                    <a href="#" class="nav-item" data-target="practice" data-title="沉浸式刷题"><span class="nav-index">05</span><span>沉浸式刷题</span></a>
+                </div>
+                <details class="nav-disclosure">
+                    <summary>深度工具</summary>
+                    <div class="nav-section nav-section-secondary">
+                        <a href="#" class="nav-item" data-target="knowledge-map" data-title="知识地图"><span class="nav-index">A</span><span>知识地图</span></a>
+                        <a href="#" class="nav-item" data-target="mistakes" data-title="错题靶场"><span class="nav-index">B</span><span>错题靶场</span></a>
+                        <a href="#" class="nav-item" data-target="resources" data-title="资源研究"><span class="nav-index">C</span><span>资源研究</span></a>
+                        <a href="#" class="nav-item" data-target="studio" data-title="学习产物"><span class="nav-index">D</span><span>学习产物</span></a>
+                    </div>
+                </details>
+                <details class="nav-disclosure">
+                    <summary>考试产出</summary>
+                    <div class="nav-section nav-section-secondary">
+                        <a href="#" class="nav-item" data-target="exam-strategy" data-title="考试策略"><span class="nav-index">E</span><span>考试策略</span></a>
+                        <a href="#" class="nav-item" data-target="study-plan" data-title="突击计划"><span class="nav-index">F</span><span>突击计划</span></a>
+                        <a href="#" class="nav-item" data-target="exam-pack" data-title="考前抢救包"><span class="nav-index">G</span><span>考前抢救包</span></a>
+                        <a href="#" class="nav-item" data-target="open-book" data-title="开卷索引"><span class="nav-index">H</span><span>开卷索引</span></a>
+                    </div>
+                </details>
             </nav>
-            <div style="margin-top: auto; padding: 12px;">
-                <button id="btn-settings" class="btn btn-secondary" style="width:100%;">⚙️ 系统配置 (大模型API)</button>
+            <div class="sidebar-settings" style="margin-top: auto; padding: 12px;">
+                <button id="btn-settings" class="btn btn-secondary" style="width:100%;">系统配置</button>
             </div>
         </aside>
 
@@ -43,18 +63,46 @@
                     <select id="course-selector" class="glass-select" style="width:200px;">
                         <option value="">-- 选择课程 --</option>
                     </select>
+                    <button id="btn-delete-course" class="btn btn-danger" style="display:none;">删除课程</button>
                     <button id="btn-new-course" class="btn btn-primary">新建课程</button>
-                    <button id="btn-panic-mode" class="btn btn-danger" style="display:none;">🚨 极限抢救模式</button>
                 </div>
             </header>
 
             <div class="view-container">
                 <!-- Home View -->
                 <div id="view-home" class="view active">
-                    <div class="glass-panel" style="text-align: center; padding: 60px 20px;">
-                        <h1 class="text-gradient" style="font-size: 3rem; margin-bottom: 16px; font-weight:800;">不再盲目复习，直击核心考点。</h1>
-                        <p class="text-secondary" style="font-size: 1.2rem; margin-bottom: 40px;">导入老师PPT、作业与往年题，系统自动提取知识引擎并生成沉浸式记忆卡片。</p>
-                        <button class="btn btn-primary" style="font-size: 1.2rem; padding: 16px 40px;" onclick="document.getElementById('btn-new-course').click()">开启考前冲刺</button>
+                    <div class="home-page">
+                        <div class="home-motion-field" aria-hidden="true">
+                            <div class="home-wordmark"><span>KEYBOY</span><span>KEYBOY</span></div>
+                            <div class="home-scanline"></div>
+                            <div class="home-focus-reticle"></div>
+                        </div>
+                        <div class="home-nav">
+                            <div class="logo home-logo">
+                                <span class="logo-icon">K</span>
+                                <span class="logo-lockup">
+                                    <span class="logo-text">KeyBoy</span>
+                                    <span class="logo-kicker">Exam Operating System</span>
+                                </span>
+                            </div>
+                            <button id="btn-home-settings" class="btn btn-secondary">系统配置</button>
+                        </div>
+                        <div class="home-editorial">
+                            <p class="eyebrow">COURSE-SPECIFIC EXAM OPS</p>
+                            <h1><span>选一门考试</span><span class="home-title-shift">进入考试作战台</span></h1>
+                            <div class="home-actions">
+                                <div class="home-course-entry">
+                                    <select id="home-course-selector" class="glass-select">
+                                        <option value="">选择已有课程</option>
+                                    </select>
+                                    <button id="btn-home-enter" class="btn btn-primary">进入课程</button>
+                                </div>
+                                <div class="home-secondary-actions">
+                                    <button id="btn-home-new-course" class="btn btn-secondary">新建课程</button>
+                                    <button id="btn-load-demo" class="btn btn-secondary">体验样例课程</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -72,11 +120,35 @@
                         </div>
                     </div>
 
+                    <div id="war-room-panel" class="war-room-grid mb-4">
+                        <div class="glass-panel compact-panel">
+                            <h3>考试作战室</h3>
+                            <p class="text-secondary mt-4">正在读取课程状态...</p>
+                        </div>
+                    </div>
+
+                    <div id="adaptive-panel" class="adaptive-dashboard mb-4">
+                        <div class="glass-panel compact-panel">
+                            <h3>自适应闭环</h3>
+                            <p class="text-secondary mt-4">正在计算今日复习队列...</p>
+                        </div>
+                    </div>
+
                     <div class="stats-grid">
                         <div class="stat-card">
                             <h4 class="text-secondary">今日答题</h4>
                             <div class="stat-value" id="dash-today-answered">0</div>
                             <p class="text-secondary" style="font-size:0.8rem">题</p>
+                        </div>
+                        <div class="stat-card">
+                            <h4 class="text-secondary">高优先级薄弱点</h4>
+                            <div class="stat-value" id="dash-weak-priority">0</div>
+                            <p class="text-secondary" style="font-size:0.8rem">个</p>
+                        </div>
+                        <div class="stat-card">
+                            <h4 class="text-secondary">预计得分</h4>
+                            <div class="stat-value" id="dash-estimated-score">--</div>
+                            <p class="text-secondary" style="font-size:0.8rem">/100</p>
                         </div>
                         <div class="stat-card" style="grid-column: span 2;">
                             <h4 class="text-secondary">近30天热力图</h4>
@@ -86,10 +158,36 @@
                         </div>
                     </div>
 
+                    <div id="cram-window-panel" class="glass-panel compact-panel mb-4">
+                        <h3 class="mb-4">24h / 6h / 2h 自动临考方案</h3>
+                        <p class="text-secondary">选择课程后生成。</p>
+                    </div>
+
+                    <div id="evidence-hub-panel" class="glass-panel compact-panel mb-4">
+                        <h3 class="mb-4">证据定位</h3>
+                        <p class="text-secondary">上传资料并生成知识地图后显示。</p>
+                    </div>
+
                     <div class="glass-panel">
-                        <h3 class="mb-4">⚡ 今日推荐任务流</h3>
+                        <h3 class="mb-4">今日推荐任务流</h3>
                         <div id="dash-tasks" class="task-list">
                             <p class="text-secondary">正在生成最优学习路径...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Adaptive Learning Loop -->
+                <div id="view-learning-loop" class="view">
+                    <div class="view-head">
+                        <div class="module-copy">
+                            <h3>自适应复习</h3>
+                            <p>系统根据剩余时间、掌握度、错题和间隔复习到期时间，自动决定今天先练什么。</p>
+                        </div>
+                        <button id="btn-refresh-loop" class="btn btn-secondary">刷新队列</button>
+                    </div>
+                    <div id="learning-loop-root" class="learning-loop-layout">
+                        <div class="glass-panel compact-panel">
+                            <p class="text-secondary">正在读取自适应复习队列...</p>
                         </div>
                     </div>
                 </div>
@@ -139,7 +237,10 @@
                 <!-- Materials View -->
                 <div id="view-materials" class="view">
                     <div class="glass-panel">
-                        <h3>上传知识库</h3>
+                        <div class="module-copy">
+                            <h3>知识库</h3>
+                            <p>这里是课程证据入口。老师 PPT、作业、考试通知、往年题越完整，后面的地图、刷题和考前包越可靠。</p>
+                        </div>
                         <form id="upload-form" class="flex gap-4 mt-4">
                             <input type="file" id="file-input" required class="glass-input">
                             <button type="submit" class="btn btn-primary" style="white-space:nowrap;">解析注入</button>
@@ -151,19 +252,105 @@
                     </div>
                 </div>
 
+                <!-- Source QA -->
+                <div id="view-source-chat" class="view">
+                    <div class="view-head">
+                        <div class="module-copy">
+                            <h3>资料问答</h3>
+                            <p>像 NotebookLM 一样直接问课程资料。回答必须带来源；如果资料不足，系统会明确告诉你缺什么。</p>
+                        </div>
+                    </div>
+                    <div class="qa-layout">
+                        <section class="glass-panel qa-input-panel">
+                            <div class="qa-panel-label"><span>QUESTION</span><strong>问题</strong></div>
+                            <div class="prompt-row">
+                                <button class="prompt-chip" data-prompt="这门课现在最应该先复习哪几个考点？">先复习什么</button>
+                                <button class="prompt-chip" data-prompt="请把当前最高优先级考点整理成考试答题模板。">答题模板</button>
+                                <button class="prompt-chip" data-prompt="开卷考试时我应该用哪些关键词定位资料？">开卷定位</button>
+                                <button class="prompt-chip" data-prompt="根据老师资料，哪些网络资源可以补我现在的薄弱点？">资源补课</button>
+                            </div>
+                            <textarea id="qa-question" class="glass-textarea" rows="5" placeholder="问一个和这门课有关的问题，例如：条件覆盖和判定覆盖考试怎么区分？"></textarea>
+                            <button id="btn-ask-source" class="btn btn-primary w-full mt-4">带引用回答</button>
+                        </section>
+                        <section class="glass-panel qa-result-panel">
+                            <div class="qa-panel-label"><span>ANSWER</span><strong>回答</strong></div>
+                            <div id="qa-result" class="qa-result-content">
+                                <p class="text-secondary">上传资料并生成知识地图后，在这里直接问资料、问考点、问开卷定位。</p>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
                 <!-- Knowledge Map -->
                 <div id="view-knowledge-map" class="view">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3>知识图谱</h3>
+                    <div class="view-head">
+                        <div class="module-copy">
+                            <h3>知识地图</h3>
+                            <p>把已上传资料压成“会考什么、怎么答、依据在哪”的考点结构。它负责理解结构，不负责考试现场翻页。</p>
+                        </div>
                         <button id="btn-generate-map" class="btn btn-primary">提取核心知识点</button>
                     </div>
                     <div id="knowledge-map-list" class="grid-list"></div>
                 </div>
 
+                <!-- Study Studio -->
+                <div id="view-studio" class="view">
+                    <div class="view-head">
+                        <div class="module-copy">
+                            <h3>学习产物</h3>
+                            <p>把课程资料一次性转成结构化笔记、闪卡、小测、思维导图大纲和双人讲解稿。所有产物都会保存，并进入考前包。</p>
+                        </div>
+                    </div>
+                    <div class="studio-grid">
+                        <button class="studio-card" data-artifact-type="study_guide">
+                            <span>NOTES</span>
+                            <strong>结构化笔记</strong>
+                            <p>必背、易错、考试答法和来源。</p>
+                        </button>
+                        <button class="studio-card" data-artifact-type="flashcards">
+                            <span>CARDS</span>
+                            <strong>闪卡</strong>
+                            <p>适合临考前快速过一轮。</p>
+                        </button>
+                        <button class="studio-card" data-artifact-type="quiz">
+                            <span>QUIZ</span>
+                            <strong>小测验</strong>
+                            <p>按当前考点生成自测题。</p>
+                        </button>
+                        <button class="studio-card" data-artifact-type="mind_map">
+                            <span>MAP</span>
+                            <strong>思维导图大纲</strong>
+                            <p>用层级结构看清考点关系。</p>
+                        </button>
+                        <button class="studio-card" data-artifact-type="audio_script">
+                            <span>AUDIO</span>
+                            <strong>双人讲解稿</strong>
+                            <p>先用讲解稿模拟 NotebookLM 的音频概览。</p>
+                        </button>
+                    </div>
+                    <div id="artifact-status" class="feedback-bubble mt-4" style="display:none;"></div>
+                    <div id="artifact-list" class="artifact-list mt-4"></div>
+                </div>
+
+                <!-- Exam Strategy -->
+                <div id="view-exam-strategy" class="view">
+                    <div class="view-head">
+                        <div class="module-copy">
+                            <h3>考试策略</h3>
+                            <p>回答“这门课怎么拿分”：资料可信度、题型判断、冲分阶梯和当前最该做什么。</p>
+                        </div>
+                        <button id="btn-generate-strategy" class="btn btn-primary">生成策略</button>
+                    </div>
+                    <div id="strategy-result" class="strategy-layout"></div>
+                </div>
+
                 <!-- Study Plan View -->
                 <div id="view-study-plan" class="view">
                     <div class="glass-panel">
-                        <h3>定制突击计划</h3>
+                        <div class="module-copy">
+                            <h3>突击计划</h3>
+                            <p>回答“接下来怎么排时间”：把考试策略拆成几小时或几天内的行动清单，不替代最终打印版考前包。</p>
+                        </div>
                         <div class="flex gap-4 mt-4" style="flex-wrap:wrap;">
                             <div class="form-group" style="flex:1;">
                                 <label>剩余时间</label>
@@ -177,7 +364,7 @@
                                 <label>目标分数</label>
                                 <select id="plan-score" class="glass-select">
                                     <option value="80+">评优 80+</option>
-                                    <option value="90+">卷王 90+</option>
+                                    <option value="90+">冲刺 90+</option>
                                     <option value="及格">只求及格</option>
                                 </select>
                             </div>
@@ -198,27 +385,50 @@
                 <!-- Mistakes View -->
                 <div id="view-mistakes" class="view">
                     <div class="glass-panel mb-4">
-                        <h3>📓 错题靶场</h3>
-                        <p class="text-secondary mt-4">Teach-back 得分低于 7 分的题目会自动出现在这里。战胜它们！</p>
+                        <div class="module-copy">
+                            <h3>错题靶场</h3>
+                            <p>Teach-back 得分低于 7 分的题会自动进入这里。这里负责补漏洞，不负责生成新知识结构。</p>
+                        </div>
                     </div>
                     <div id="mistakes-list" class="task-list"></div>
                 </div>
 
+                <!-- Open Book Index -->
+                <div id="view-open-book" class="view">
+                    <div class="view-head">
+                        <div class="module-copy">
+                            <h3>开卷索引</h3>
+                            <p>回答“考试时翻哪一页”：把考点、关键词、资料页码和可能问法压成现场定位表。</p>
+                        </div>
+                        <button id="btn-generate-open-book" class="btn btn-primary">生成索引</button>
+                    </div>
+                    <div id="open-book-result" class="open-book-layout"></div>
+                </div>
+
                 <!-- Resources View -->
                 <div id="view-resources" class="view">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3>网络资源寻宝</h3>
-                        <button id="btn-discover-resources" class="btn btn-primary">全网搜寻学长资料</button>
+                    <div class="view-head">
+                        <div class="module-copy">
+                            <h3>资源研究</h3>
+                            <p>回答“网上哪些资料值得看”：按本课程和考点筛选 B 站课程、笔记、仓库和公开网页，网络资料只作为补充证据。</p>
+                        </div>
+                        <button id="btn-discover-resources" class="btn btn-primary">开始在线研究</button>
                     </div>
+                    <div id="research-brief" class="research-brief-shell"></div>
                     <div id="resources-list" class="grid-list"></div>
                 </div>
 
                 <!-- Exam Pack View -->
                 <div id="view-exam-pack" class="view">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3>🖨️ 考前抢救包</h3>
+                    <div class="view-head">
+                        <div class="module-copy">
+                            <h3>考前抢救包</h3>
+                            <p>回答“最后拿着什么背/打印”：把策略、地图、错题、开卷索引和网络补课结果压成临考材料。</p>
+                        </div>
                         <div class="flex gap-4">
                             <button id="btn-generate-pack" class="btn btn-primary">一键提炼打印版</button>
+                            <button id="btn-export-markdown" class="btn btn-secondary">导出 Markdown</button>
+                            <button id="btn-copy-share" class="btn btn-secondary">复制分享摘要</button>
                             <button class="btn btn-secondary" onclick="window.print()">打印为纯净 PDF</button>
                         </div>
                     </div>
@@ -229,23 +439,73 @@
         </main>
     </div>
 
+    <div id="job-tray" class="job-tray">
+        <div class="job-tray-main">
+            <span id="job-label">后台任务</span>
+            <strong id="job-message">准备中</strong>
+            <div class="job-progress"><div id="job-progress-bar"></div></div>
+        </div>
+        <button id="btn-job-retry" class="btn btn-secondary" style="display:none;">重试</button>
+        <button id="btn-job-close" class="btn btn-secondary">收起</button>
+    </div>
+
     <!-- Modals -->
     <div id="modal-new-course" class="modal">
         <div class="modal-content glass-panel">
+            <button type="button" class="modal-close" aria-label="关闭" onclick="document.getElementById('modal-new-course').classList.remove('active')">×</button>
             <h3 class="text-gradient">新建课程空间</h3>
-            <form id="form-new-course" class="mt-4">
+            <form id="form-new-course" class="course-create-form mt-4">
                 <div class="form-group">
-                    <input type="text" id="nc-name" class="glass-input" placeholder="课程名称 (例: 软件工程)" required>
+                    <label for="nc-name">课程名称</label>
+                    <input type="text" id="nc-name" class="glass-input" placeholder="例如：软件工程" required>
                 </div>
                 <div class="form-group">
-                    <input type="text" id="nc-uni" class="glass-input" placeholder="学校 (例: 武汉大学)">
+                    <label for="nc-uni">学校</label>
+                    <input type="text" id="nc-uni" class="glass-input" placeholder="例如：武汉大学">
                 </div>
                 <div class="form-group">
-                    <input type="date" id="nc-exam-date" class="glass-input" placeholder="考试日期 (可选)">
+                    <label for="nc-exam-type">考试类型</label>
+                    <select id="nc-exam-type" class="glass-select">
+                        <option value="未明确">考试类型未明确</option>
+                        <option value="开卷考试">开卷考试</option>
+                        <option value="闭卷考试">闭卷考试</option>
+                        <option value="课程论文/答辩">课程论文/答辩</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="nc-target-score">目标成绩</label>
+                    <select id="nc-target-score" class="glass-select">
+                        <option value="80+">目标 80+</option>
+                        <option value="90+">目标 90+</option>
+                        <option value="及格">保底及格</option>
+                        <option value="满绩">满绩冲刺</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="nc-remaining-time">剩余时间</label>
+                    <select id="nc-remaining-time" class="glass-select">
+                        <option value="1天">剩余 1 天</option>
+                        <option value="2小时">只剩 2 小时</option>
+                        <option value="3天">剩余 3 天</option>
+                        <option value="1周">剩余 1 周</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="nc-student-level">当前基础</label>
+                    <select id="nc-student-level" class="glass-select">
+                        <option value="完全没学">完全没学</option>
+                        <option value="听过课">听过课但忘了</option>
+                        <option value="有一点基础">有一点基础</option>
+                        <option value="已复习过">已复习过</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="nc-exam-date">考试日期 <span>可选</span></label>
+                    <input type="date" id="nc-exam-date" class="glass-input">
                 </div>
                 <div class="flex justify-between mt-4">
                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-new-course').classList.remove('active')">取消</button>
-                    <button type="submit" class="btn btn-primary">创建宇宙</button>
+                    <button type="submit" class="btn btn-primary">创建课程</button>
                 </div>
             </form>
         </div>
@@ -254,22 +514,82 @@
     <!-- Settings Modal -->
     <div id="modal-settings" class="modal">
         <div class="modal-content glass-panel">
-            <h3 class="text-gradient">⚙️ 系统设置</h3>
-            <p class="text-secondary mb-4" style="font-size:0.9rem;">由于本地未配置 API Key，系统默认返回模拟数据。请在此配置以激活真正的 AI 引擎。</p>
+            <button type="button" class="modal-close" aria-label="关闭" onclick="document.getElementById('modal-settings').classList.remove('active')">×</button>
+            <h3 class="text-gradient">系统设置</h3>
+            <p class="text-secondary mb-4" style="font-size:0.9rem;">配置 OpenAI-compatible 大模型接口。阿里云百炼/通义千问可直接使用下方预设；未配置时系统继续使用本地确定性 fallback。</p>
             <form id="form-settings">
                 <div class="form-group">
-                    <label>API Key (支持 OpenAI 格式)</label>
-                    <input type="password" id="st-api-key" class="glass-input" placeholder="sk-...">
+                    <label>平台预设</label>
+                    <select id="st-provider" class="glass-select">
+                        <option value="dashscope">阿里云百炼 / 通义千问</option>
+                        <option value="openai">OpenAI Compatible</option>
+                        <option value="custom">自定义 OpenAI-compatible</option>
+                    </select>
                 </div>
                 <div class="form-group mt-4">
-                    <label>Base URL (可选)</label>
-                    <input type="text" id="st-base-url" class="glass-input" placeholder="例如: https://api.deepseek.com/v1">
+                    <label>API Key</label>
+                    <input type="password" id="st-api-key" class="glass-input" placeholder="sk-... / 百炼 API Key">
+                    <p id="st-key-status" class="text-secondary mt-4" style="font-size:0.78rem;">未保存 API Key。留空保存时不会覆盖已保存 Key。</p>
                 </div>
+                <div class="form-group mt-4">
+                    <label>Base URL</label>
+                    <input type="text" id="st-base-url" class="glass-input" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1">
+                </div>
+                <div class="form-group mt-4">
+                    <label>模型名</label>
+                    <input type="text" id="st-model" class="glass-input" placeholder="qwen-plus">
+                </div>
+                <label class="setting-check mt-4">
+                    <input type="checkbox" id="st-enable-thinking">
+                    <span>启用百炼 `enable_thinking` 参数</span>
+                </label>
+                <div class="settings-grid mt-4">
+                    <div class="form-group">
+                        <label>模型超时（秒）</label>
+                        <input type="number" min="15" max="300" step="5" id="st-timeout" class="glass-input" placeholder="120">
+                    </div>
+                    <div class="form-group">
+                        <label>在线源超时（秒）</label>
+                        <input type="number" min="8" max="60" step="1" id="st-online-timeout" class="glass-input" placeholder="25">
+                    </div>
+                    <div class="form-group">
+                        <label>每源数量</label>
+                        <input type="number" min="3" max="20" step="1" id="st-per-source-limit" class="glass-input" placeholder="10">
+                    </div>
+                </div>
+                <p class="text-secondary mt-4" style="font-size:0.78rem;">推荐完整研究配置：模型超时 120 秒、在线源超时 25 秒、每源数量 10 条。模型超时是全局上限，高频生成动作会有任务级保护，超时后走本地兜底。</p>
+                <div id="settings-status" class="feedback-bubble mt-4" style="display:none;"></div>
+                <p class="text-secondary mt-4" style="font-size:0.78rem;">配置会保存在本机 <code>data/llm_settings.json</code>，该文件已加入 gitignore。</p>
                 <div class="flex justify-between mt-4">
                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-settings').classList.remove('active')">取消</button>
-                    <button type="submit" class="btn btn-primary">保存配置</button>
+                    <div class="flex gap-4">
+                        <button type="button" id="btn-test-llm" class="btn btn-secondary">测试连接</button>
+                        <button type="submit" class="btn btn-primary">保存配置</button>
+                    </div>
+                </div>
+                <div class="llm-usage-card settings-usage-card">
+                    <strong>大模型 API 目前用于</strong>
+                    <div class="pill-row">
+                        <span class="pill">课程画像</span>
+                        <span class="pill">知识地图</span>
+                        <span class="pill">题库生成</span>
+                        <span class="pill">Teach-back 批改</span>
+                        <span class="pill">突击计划</span>
+                    </div>
+                    <p>未填 API Key 时，这些功能会走本地规则兜底；资料问答、学习产物和资源消化入库现在默认走本地证据优先，避免高频操作被模型慢请求卡住。</p>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <div id="modal-source" class="modal">
+        <div class="modal-content glass-panel">
+            <button type="button" class="modal-close" aria-label="关闭" onclick="document.getElementById('modal-source').classList.remove('active')">×</button>
+            <h3 class="text-gradient">资料证据</h3>
+            <div id="source-modal-body" class="source-modal-body mt-4"></div>
+            <div class="flex justify-between mt-4">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-source').classList.remove('active')">关闭</button>
+            </div>
         </div>
     </div>
 

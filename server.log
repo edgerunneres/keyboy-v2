@@ -1,0 +1,150 @@
+Exception in thread Thread-32 (_run):
+Traceback (most recent call last):
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/jobs.py", line 111, in _run
+    result = dispatcher(course_id, job["kind"], job.get("payload") or {}, progress)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/app.py", line 66, in _run_course_action
+    return SYSTEM.practice_agent.generate(course_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/agents.py", line 665, in generate
+    return self._insert_questions(course_id, parsed)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/agents.py", line 710, in _insert_questions
+    db.execute("DELETE FROM Question WHERE course_id = ?", (course_id,))
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/database.py", line 49, in execute
+    cur.execute(query, params)
+sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/jobs.py", line 123, in _run
+    self._update(
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/jobs.py", line 172, in _update
+    db.execute(f"UPDATE Job SET {', '.join(assignments)} WHERE id = ?", tuple(params))
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/database.py", line 49, in execute
+    cur.execute(query, params)
+sqlite3.OperationalError: database is locked
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 56227)
+Traceback (most recent call last):
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/app.py", line 691, in do_POST
+    result = SYSTEM.adaptive_agent.submit_review(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/agents.py", line 2302, in submit_review
+    db.execute(
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/database.py", line 49, in execute
+    cur.execute(query, params)
+sqlite3.OperationalError: database is locked
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 56363)
+Traceback (most recent call last):
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/app.py", line 691, in do_POST
+    result = SYSTEM.adaptive_agent.submit_review(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/agents.py", line 2302, in submit_review
+    db.execute(
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/database.py", line 49, in execute
+    cur.execute(query, params)
+sqlite3.OperationalError: database is locked
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 56370)
+Traceback (most recent call last):
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/app.py", line 691, in do_POST
+    result = SYSTEM.adaptive_agent.submit_review(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/agents.py", line 2302, in submit_review
+    db.execute(
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/database.py", line 49, in execute
+    cur.execute(query, params)
+sqlite3.OperationalError: database is locked
+----------------------------------------
+Exception in thread Thread-1 (_run):
+Traceback (most recent call last):
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/jobs.py", line 111, in _run
+    result = dispatcher(course_id, job["kind"], job.get("payload") or {}, progress)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/app.py", line 66, in _run_course_action
+    return SYSTEM.practice_agent.generate(course_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/agents.py", line 665, in generate
+    return self._insert_questions(course_id, parsed)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/agents.py", line 710, in _insert_questions
+    db.execute("DELETE FROM Question WHERE course_id = ?", (course_id,))
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/database.py", line 49, in execute
+    cur.execute(query, params)
+sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/jobs.py", line 123, in _run
+    self._update(
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/jobs.py", line 172, in _update
+    db.execute(f"UPDATE Job SET {', '.join(assignments)} WHERE id = ?", tuple(params))
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/database.py", line 49, in execute
+    cur.execute(query, params)
+sqlite3.OperationalError: database is locked
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 64234)
+Traceback (most recent call last):
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/Users/yupeilin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/app.py", line 691, in do_POST
+    result = SYSTEM.adaptive_agent.submit_review(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/agents.py", line 2302, in submit_review
+    db.execute(
+  File "/Users/yupeilin/Desktop/rjgc/keyboy-v2/backend/database.py", line 49, in execute
+    cur.execute(query, params)
+sqlite3.OperationalError: database is locked
+----------------------------------------

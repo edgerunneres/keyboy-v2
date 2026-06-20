@@ -62,6 +62,19 @@ status, data = request("POST", f"/courses/{course_id}/generate-questions")
 qs = data
 print(qs)
 
+print("6b. Generate Exam Strategy")
+status, data = request("POST", f"/courses/{course_id}/generate-exam-strategy")
+assert status == 200, data
+assert "highest_priority_topics" in data, data
+assert "next_actions" in data, data
+print(data)
+
+print("6c. Generate Open Book Index")
+status, data = request("POST", f"/courses/{course_id}/generate-open-book-index")
+assert status == 200, data
+assert "rows" in data, data
+print(data)
+
 if qs and isinstance(qs, list) and len(qs) > 0:
     q_id = qs[0].get("id")
     if q_id:
@@ -83,6 +96,59 @@ print(data)
 
 print("11. Fetch Resources")
 status, data = request("GET", f"/courses/{course_id}/resources")
+print(data)
+resources = data if isinstance(data, list) else []
+
+print("12. Fetch Research Brief")
+status, data = request("GET", f"/courses/{course_id}/research-brief")
+assert status == 200, data
+assert "resource_count" in data, data
+assert "coverage" in data, data
+print(data)
+
+print("13. Ask Course Sources")
+status, data = request("POST", f"/courses/{course_id}/ask", data={"question": "PostGIS 考试应该怎么答？"})
+assert status == 200, data
+assert "answer_markdown" in data, data
+print(data)
+
+print("14. Generate Study Artifact")
+status, data = request("POST", f"/courses/{course_id}/generate-study-artifact", data={"artifact_type": "study_guide"})
+assert status == 200, data
+assert "content_markdown" in data, data
+print(data)
+
+print("15. Fetch Study Artifacts")
+status, data = request("GET", f"/courses/{course_id}/study-artifacts")
+assert status == 200, data
+assert isinstance(data, list), data
+print(data)
+
+if resources and resources[0].get("id"):
+    print("16. Import First Resource")
+    status, data = request("POST", f"/courses/{course_id}/resources/{resources[0]['id']}/import")
+    assert status == 200, data
+    assert "material_id" in data, data
+    print(data)
+
+print("17. Run Persisted Background Job")
+status, data = request("POST", f"/courses/{course_id}/jobs", data={"action": "generate-open-book-index", "payload": {}})
+assert status == 200, data
+job_id = data["id"]
+for _ in range(50):
+    status, job = request("GET", f"/jobs/{job_id}")
+    assert status == 200, job
+    if job["status"] in {"succeeded", "failed"}:
+        break
+    time.sleep(0.2)
+assert job["status"] == "succeeded", job
+assert job["attempts"] >= 1, job
+print({"id": job_id, "status": job["status"], "attempts": job["attempts"]})
+
+print("18. Delete Test Course")
+status, data = request("DELETE", f"/courses/{course_id}")
+assert status == 200, data
+assert data["status"] == "deleted", data
 print(data)
 
 print("All tests passed!")

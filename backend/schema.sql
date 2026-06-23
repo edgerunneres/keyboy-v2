@@ -34,14 +34,62 @@ CREATE TABLE IF NOT EXISTS Chunk (
     id TEXT PRIMARY KEY,
     material_id TEXT,
     course_id TEXT,
+    document_page_id TEXT,
+    ordinal INTEGER,
+    page_number INTEGER,
+    slide_number INTEGER,
+    section_title TEXT,
+    char_start INTEGER,
+    char_end INTEGER,
+    content_hash TEXT,
+    parent_chunk_id TEXT,
+    text TEXT,
+    embedding_id TEXT,
+    token_count INTEGER,
+    status TEXT DEFAULT 'ready',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(material_id) REFERENCES Material(id),
+    FOREIGN KEY(course_id) REFERENCES Course(id),
+    FOREIGN KEY(document_page_id) REFERENCES DocumentPage(id)
+);
+
+CREATE TABLE IF NOT EXISTS DocumentPage (
+    id TEXT PRIMARY KEY,
+    material_id TEXT NOT NULL,
+    course_id TEXT NOT NULL,
     page_number INTEGER,
     slide_number INTEGER,
     section_title TEXT,
     text TEXT,
-    embedding_id TEXT,
-    token_count INTEGER,
+    char_start INTEGER,
+    char_end INTEGER,
+    metadata_json TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(material_id) REFERENCES Material(id),
+    FOREIGN KEY(course_id) REFERENCES Course(id)
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS ChunkFTS USING fts5(
+    chunk_id UNINDEXED,
+    course_id UNINDEXED,
+    material_id UNINDEXED,
+    filename,
+    section_title,
+    text
+);
+
+CREATE TABLE IF NOT EXISTS ChunkEmbedding (
+    id TEXT PRIMARY KEY,
+    chunk_id TEXT NOT NULL,
+    course_id TEXT NOT NULL,
+    model TEXT NOT NULL,
+    provider TEXT,
+    dimension INTEGER,
+    vector_json TEXT NOT NULL,
+    content_hash TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(chunk_id, model, content_hash),
+    FOREIGN KEY(chunk_id) REFERENCES Chunk(id),
     FOREIGN KEY(course_id) REFERENCES Course(id)
 );
 
@@ -204,5 +252,66 @@ CREATE TABLE IF NOT EXISTS Job (
     FOREIGN KEY(course_id) REFERENCES Course(id)
 );
 
+CREATE TABLE IF NOT EXISTS RetrievalRun (
+    id TEXT PRIMARY KEY,
+    course_id TEXT NOT NULL,
+    query TEXT,
+    mode TEXT,
+    filters_json TEXT,
+    candidate_count INTEGER DEFAULT 0,
+    result_json TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(course_id) REFERENCES Course(id)
+);
+
+CREATE TABLE IF NOT EXISTS Citation (
+    id TEXT PRIMARY KEY,
+    retrieval_run_id TEXT,
+    course_id TEXT NOT NULL,
+    chunk_id TEXT,
+    material_id TEXT,
+    quote TEXT,
+    char_start INTEGER,
+    char_end INTEGER,
+    verifier_status TEXT,
+    confidence REAL DEFAULT 0,
+    reason TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(retrieval_run_id) REFERENCES RetrievalRun(id),
+    FOREIGN KEY(course_id) REFERENCES Course(id),
+    FOREIGN KEY(chunk_id) REFERENCES Chunk(id),
+    FOREIGN KEY(material_id) REFERENCES Material(id)
+);
+
+CREATE TABLE IF NOT EXISTS AgentRun (
+    id TEXT PRIMARY KEY,
+    course_id TEXT NOT NULL,
+    action TEXT,
+    agent_name TEXT,
+    retrieval_run_id TEXT,
+    input_json TEXT,
+    output_json TEXT,
+    status TEXT,
+    error TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(course_id) REFERENCES Course(id),
+    FOREIGN KEY(retrieval_run_id) REFERENCES RetrievalRun(id)
+);
+
+CREATE TABLE IF NOT EXISTS JobEvent (
+    id TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL,
+    level TEXT DEFAULT 'info',
+    message TEXT,
+    payload_json TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(job_id) REFERENCES Job(id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_job_status_created ON Job(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_job_course_status ON Job(course_id, status);
+CREATE INDEX IF NOT EXISTS idx_document_page_course_material ON DocumentPage(course_id, material_id);
+CREATE INDEX IF NOT EXISTS idx_chunk_course_material ON Chunk(course_id, material_id);
+CREATE INDEX IF NOT EXISTS idx_chunk_embedding_course_model ON ChunkEmbedding(course_id, model);
+CREATE INDEX IF NOT EXISTS idx_retrieval_run_course_created ON RetrievalRun(course_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_citation_retrieval ON Citation(retrieval_run_id);

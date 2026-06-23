@@ -18,16 +18,19 @@ PROVIDER_PRESETS = {
         "label": "阿里云百炼 / 通义千问",
         "base_url": DASHSCOPE_BASE_URL,
         "model": DASHSCOPE_DEFAULT_MODEL,
+        "embedding_model": "",
     },
     "openai": {
         "label": "OpenAI Compatible",
         "base_url": OPENAI_BASE_URL,
         "model": "gpt-4o-mini",
+        "embedding_model": "",
     },
     "custom": {
         "label": "自定义 OpenAI-compatible",
         "base_url": "",
         "model": "",
+        "embedding_model": "",
     },
 }
 
@@ -77,6 +80,15 @@ class LLMResult:
     raw: dict[str, Any] | None = None
 
 
+@dataclass(slots=True)
+class EmbeddingResult:
+    vectors: list[list[float]]
+    model: str
+    provider: str
+    used_remote_model: bool
+    raw: dict[str, Any] | None = None
+
+
 class LLMProvider:
     """Small OpenAI-compatible chat client with deterministic fallback."""
 
@@ -101,6 +113,12 @@ class LLMProvider:
             or preset["base_url"]
         ).rstrip("/")
         self.model = os.getenv("KEYBOY_LLM_MODEL") or saved.get("model") or preset["model"]
+        self.embedding_model = (
+            os.getenv("KEYBOY_EMBEDDING_MODEL")
+            or saved.get("embedding_model")
+            or preset.get("embedding_model")
+            or ""
+        )
         self.timeout = float(os.getenv("KEYBOY_LLM_TIMEOUT") or saved.get("timeout") or "60")
         self.online_source_timeout = float(
             os.getenv("KEYBOY_ONLINE_SOURCE_TIMEOUT") or saved.get("online_source_timeout") or "25"
@@ -146,9 +164,11 @@ class LLMProvider:
 
         base_url = data.get("base_url")
         model = data.get("model")
+        embedding_model = data.get("embedding_model")
         self.provider = provider
         self.base_url = (str(base_url).strip() if base_url is not None and str(base_url).strip() else preset["base_url"]).rstrip("/")
         self.model = str(model).strip() if model is not None and str(model).strip() else preset["model"]
+        self.embedding_model = str(embedding_model).strip() if embedding_model is not None else self.embedding_model
         if "enable_thinking" in data:
             self.enable_thinking = _coerce_bool(data.get("enable_thinking"))
         if data.get("timeout"):
@@ -161,6 +181,7 @@ class LLMProvider:
         os.environ["KEYBOY_LLM_PROVIDER"] = self.provider
         os.environ["KEYBOY_LLM_BASE_URL"] = self.base_url
         os.environ["KEYBOY_LLM_MODEL"] = self.model
+        os.environ["KEYBOY_EMBEDDING_MODEL"] = self.embedding_model
         os.environ["KEYBOY_LLM_ENABLE_THINKING"] = "1" if self.enable_thinking else "0"
         os.environ["KEYBOY_ONLINE_SOURCE_TIMEOUT"] = str(self.online_source_timeout)
         os.environ["KEYBOY_PER_SOURCE_LIMIT"] = str(self.per_source_limit)
@@ -179,6 +200,7 @@ class LLMProvider:
             "api_key": self.api_key,
             "base_url": self.base_url,
             "model": self.model,
+            "embedding_model": self.embedding_model,
             "timeout": self.timeout,
             "online_source_timeout": self.online_source_timeout,
             "per_source_limit": self.per_source_limit,
@@ -194,6 +216,7 @@ class LLMProvider:
             "api_key_preview": _mask_key(self.api_key),
             "base_url": self.base_url,
             "model": self.model,
+            "embedding_model": self.embedding_model,
             "timeout": self.timeout,
             "online_source_timeout": self.online_source_timeout,
             "per_source_limit": self.per_source_limit,
@@ -207,6 +230,12 @@ class LLMProvider:
         if base.endswith("/chat/completions"):
             return base
         return f"{base}/chat/completions"
+
+    def _embeddings_url(self) -> str:
+        base = self.base_url.rstrip("/")
+        if base.endswith("/embeddings"):
+            return base
+        return f"{base}/embeddings"
 
     def chat(
         self,
@@ -273,3 +302,46 @@ class LLMProvider:
         except json.JSONDecodeError:
             pass
         return fallback, result
+
+    def embed_texts(self, texts: list[str], *, timeout: float | None = None) -> EmbeddingResult:
+        if not self.enabled or not self.embedding_model:
+            return EmbeddingResult(
+                vectors=[],
+                model=self.embedding_model or "",
+                provider="local",
+                used_remote_model=False,
+            )
+        payload = {"model": self.embedding_model, "input": texts}
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        request = urllib.request.Request(
+            self._embeddings_url(),
+            data=data,
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            request_timeout = self.timeout if timeout is None else max(3.0, min(float(timeout), self.timeout))
+            with urllib.request.urlopen(request, timeout=request_timeout) as response:
+                raw = json.loads(response.read().decode("utf-8"))
+            data_rows = sorted(raw.get("data") or [], key=lambda item: item.get("index", 0))
+            vectors = [row.get("embedding") for row in data_rows if isinstance(row.get("embedding"), list)]
+            if len(vectors) != len(texts):
+                raise ValueError("embedding response size mismatch")
+            return EmbeddingResult(
+                vectors=[[float(value) for value in vector] for vector in vectors],
+                model=raw.get("model") or self.embedding_model,
+                provider=self.base_url,
+                used_remote_model=True,
+                raw=raw,
+            )
+        except Exception as exc:
+            print(f"Embedding Error: {exc}")
+            return EmbeddingResult(
+                vectors=[],
+                model=self.embedding_model,
+                provider=self.base_url,
+                used_remote_model=False,
+            )

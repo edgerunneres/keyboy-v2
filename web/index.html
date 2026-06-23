@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>KeyBoy V3 - 顶级复习引擎</title>
+    <title>KeyBoy V2-1.1 - 可信考试复习引擎</title>
     <link rel="manifest" href="manifest.json">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
@@ -16,7 +16,7 @@
                 <span class="logo-icon">K</span>
                 <span class="logo-lockup">
                     <span class="logo-text">KeyBoy</span>
-                    <span class="logo-kicker">Exam Operating System</span>
+                    <span class="logo-kicker">Exam OS · v2-1.1</span>
                 </span>
             </div>
             <nav class="nav-menu">
@@ -82,7 +82,7 @@
                                 <span class="logo-icon">K</span>
                                 <span class="logo-lockup">
                                     <span class="logo-text">KeyBoy</span>
-                                    <span class="logo-kicker">Exam Operating System</span>
+                                    <span class="logo-kicker">Exam OS · v2-1.1</span>
                                 </span>
                             </div>
                             <button id="btn-home-settings" class="btn btn-secondary">系统配置</button>
@@ -257,7 +257,7 @@
                     <div class="view-head">
                         <div class="module-copy">
                             <h3>资料问答</h3>
-                            <p>像 NotebookLM 一样直接问课程资料。回答必须带来源；如果资料不足，系统会明确告诉你缺什么。</p>
+                            <p>可信资料问答会先检索课程证据，再给出带核验状态的引用；资料不足时会明确提示缺口。</p>
                         </div>
                     </div>
                     <div class="qa-layout">
@@ -273,9 +273,19 @@
                             <button id="btn-ask-source" class="btn btn-primary w-full mt-4">带引用回答</button>
                         </section>
                         <section class="glass-panel qa-result-panel">
-                            <div class="qa-panel-label"><span>ANSWER</span><strong>回答</strong></div>
+                            <div class="qa-panel-label"><span>ANSWER</span><strong>带引用回答</strong></div>
                             <div id="qa-result" class="qa-result-content">
                                 <p class="text-secondary">上传资料并生成知识地图后，在这里直接问资料、问考点、问开卷定位。</p>
+                            </div>
+                        </section>
+                        <section class="glass-panel evidence-search-panel">
+                            <div class="qa-panel-label"><span>EVIDENCE</span><strong>证据搜索</strong></div>
+                            <div class="source-search-row">
+                                <input id="source-search-query" class="glass-input" type="search" placeholder="输入关键词，直接定位页码、片段和引用可信度">
+                                <button id="btn-search-source" class="btn btn-secondary">搜索证据</button>
+                            </div>
+                            <div id="source-search-result" class="source-search-result">
+                                <p class="text-secondary">适合先查“定义、公式、题型关键词、老师强调点”，再决定是否让系统生成回答。</p>
                             </div>
                         </section>
                     </div>
@@ -538,6 +548,10 @@
                 <div class="form-group mt-4">
                     <label>模型名</label>
                     <input type="text" id="st-model" class="glass-input" placeholder="qwen-plus">
+                </div>
+                <div class="form-group mt-4">
+                    <label>Embedding 模型名（可选）</label>
+                    <input type="text" id="st-embedding-model" class="glass-input" placeholder="留空则使用本地离线向量">
                 </div>
                 <label class="setting-check mt-4">
                     <input type="checkbox" id="st-enable-thinking">

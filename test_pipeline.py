@@ -1,8 +1,15 @@
 import urllib.request
+import os
 import json
 import time
 
-BASE_URL = "http://127.0.0.1:8788/api"
+from backend.citations import compact_snippet, verify_quote
+
+BASE_URL = os.getenv("KEYBOY_TEST_BASE_URL", "http://127.0.0.1:8789/api")
+
+long_text = "PostGIS 是 PostgreSQL 的空间扩展，支持空间索引、空间分析和地理对象。" * 20
+long_quote = compact_snippet(long_text, 180)
+assert verify_quote(long_text, long_quote)["status"] in {"verified", "normalized_verified"}
 
 def request(method, path, data=None, files=None):
     url = f"{BASE_URL}{path}"
@@ -43,6 +50,8 @@ print("2. Upload Material")
 file_content = "PostGIS 是 PostgreSQL 关系数据库的空间扩展，增加了对地理空间对象、空间索引和空间分析函数的支持。"
 status, data = request("POST", f"/courses/{course_id}/materials/upload", files={"file": ("test.txt", file_content)})
 assert status == 200, data
+assert data.get("ingest_mode") == "structured_v2_1_1", data
+assert data.get("pages", 0) >= 1, data
 print(data)
 
 print("3. Generate Profile")
@@ -110,6 +119,35 @@ print("13. Ask Course Sources")
 status, data = request("POST", f"/courses/{course_id}/ask", data={"question": "PostGIS 考试应该怎么答？"})
 assert status == 200, data
 assert "answer_markdown" in data, data
+assert "retrieval_run_id" in data, data
+assert "verified_citations" in data, data
+assert "unsupported_claims" in data, data
+assert data["verified_citations"], data
+first_citation = data["verified_citations"][0]
+assert first_citation.get("verifier_status") in {"verified", "normalized_verified"}, first_citation
+assert first_citation.get("material"), first_citation
+assert first_citation.get("page") or first_citation.get("page_number"), first_citation
+print(data)
+
+print("13b. Search Course Evidence")
+status, data = request("POST", f"/courses/{course_id}/search", data={"query": "PostGIS 空间索引", "top_k": 5})
+assert status == 200, data
+assert data.get("retrieval_run_id"), data
+assert data.get("candidate_count", 0) >= 1, data
+assert data.get("retrieval_meta", {}).get("ranker") == "hybrid-bm25-keyword-vector-v1", data
+assert data.get("retrieval_meta", {}).get("vector", {}).get("model"), data
+assert data.get("citations"), data
+assert data["citations"][0].get("verifier_status") in {"verified", "normalized_verified"}, data["citations"][0]
+assert data.get("chunks", [])[0].get("vector_score") is not None, data
+assert "vector" in data.get("chunks", [])[0].get("_retrieval_sources", []), data
+print(data)
+
+print("13c. Vector-only Evidence Search")
+status, data = request("POST", f"/courses/{course_id}/search", data={"query": "地理空间对象分析", "top_k": 5, "mode": "vector"})
+assert status == 200, data
+assert data.get("mode") == "vector", data
+assert data.get("citations"), data
+assert data.get("chunks", [])[0].get("vector_score", 0) > 0, data
 print(data)
 
 print("14. Generate Study Artifact")

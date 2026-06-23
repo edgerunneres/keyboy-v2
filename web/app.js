@@ -659,22 +659,32 @@ async function askCourseSources() {
 
 function renderQAResult(data) {
     const target = document.getElementById('qa-result');
-    const citations = data.citations || [];
+    const citations = data.verified_citations || data.citations || [];
     const actions = data.next_actions || [];
     const topics = data.related_topics || [];
+    const unsupported = data.unsupported_claims || [];
     target.innerHTML = `
         <div class="qa-answer-head">
             <span class="pill">可信度 ${escapeHtml(data.confidence || '低')}</span>
             <span class="pill">${data.llm_used ? '大模型回答' : '本地证据回答'}</span>
+            ${data.retrieval_run_id ? `<span class="pill">检索 ${escapeHtml(String(data.retrieval_run_id).slice(0, 8))}</span>` : ''}
+            ${typeof data.candidate_count === 'number' ? `<span class="pill">候选 ${data.candidate_count}</span>` : ''}
         </div>
+        ${unsupported.length ? `<div class="unsupported-claims">
+            <strong>需要复核</strong>
+            ${unsupported.map(item => `<p>${escapeHtml(item)}</p>`).join('')}
+        </div>` : ''}
         <div class="markdown-body">${marked.parse(data.answer_markdown || '')}</div>
         ${topics.length ? `<div class="pill-row">${topics.map(topic => `<span class="pill">相关 ${escapeHtml(topic)}</span>`).join('')}</div>` : ''}
         <div class="citation-list">
-            <h4>引用来源</h4>
+            <h4>核验引用</h4>
             ${citations.length ? citations.map(ref => `
                 <button type="button" class="citation-card" onclick="showSourceEvidenceFromEncoded('${sourcePayload(ref)}')">
-                    <strong>${escapeHtml(ref.weight || 'C')}级 · ${escapeHtml(ref.material || '资料')} p.${escapeHtml(String(ref.page || 1))}</strong>
-                    <span>${escapeHtml(compactText(ref.snippet || '', 120))}</span>
+                    <span class="citation-card-head">
+                        <strong>${escapeHtml(ref.weight || 'C')}级 · ${escapeHtml(ref.material || '资料')} ${escapeHtml(sourceLocation(ref))}</strong>
+                        <em class="${citationStatusClass(ref)}">${escapeHtml(citationStatusLabel(ref))}</em>
+                    </span>
+                    <span>${escapeHtml(compactText(ref.snippet || ref.quote || '', 120))}</span>
                 </button>
             `).join('') : '<p class="text-secondary">没有找到可引用的上传资料。</p>'}
         </div>
@@ -682,6 +692,80 @@ function renderQAResult(data) {
             <h4>下一步</h4>
             ${actions.map(action => `<button class="task-button" onclick="handleTask('${escapeHtml(action.type)}')">${escapeHtml(action.title)}</button>`).join('')}
         </div>` : ''}
+    `;
+}
+
+async function searchCourseEvidence() {
+    if (!currentCourseId) return;
+    const input = document.getElementById('source-search-query');
+    const query = input.value.trim() || document.getElementById('qa-question').value.trim();
+    const target = document.getElementById('source-search-result');
+    if (!query) {
+        target.innerHTML = '<p class="text-danger">先输入要定位的关键词。</p>';
+        input.focus();
+        return;
+    }
+    input.value = query;
+    const button = document.getElementById('btn-search-source');
+    const originalText = button.innerText;
+    button.innerText = '搜索中...';
+    button.disabled = true;
+    target.innerHTML = '<p class="text-secondary">正在检索课程资料、页码和可核验证据...</p>';
+    try {
+        const res = await fetch(`/api/courses/${currentCourseId}/search`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ query, top_k: 10 })
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || '证据搜索失败');
+        renderEvidenceSearchResult(data);
+    } catch (err) {
+        target.innerHTML = `<p class="text-danger">证据搜索失败：${escapeHtml(err.message)}</p>`;
+    } finally {
+        button.innerText = originalText;
+        button.disabled = false;
+    }
+}
+
+function renderEvidenceSearchResult(data) {
+    const target = document.getElementById('source-search-result');
+    const chunksById = new Map((data.chunks || []).map(chunk => [chunk.id, chunk]));
+    const vectorMeta = (data.retrieval_meta || {}).vector || {};
+    const citations = (data.citations || []).map(ref => {
+        const chunk = chunksById.get(ref.chunk_id) || {};
+        return {
+            ...ref,
+            retrieval_run_id: data.retrieval_run_id,
+            retrieval_score: chunk.retrieval_score,
+            vector_score: chunk.vector_score,
+            retrieval_sources: chunk._retrieval_sources || [],
+            embedding_model: chunk.embedding_model || chunk._embedding_model || vectorMeta.model || '',
+            embedding_provider: chunk.embedding_provider || chunk._embedding_provider || vectorMeta.provider || '',
+            token_count: chunk.token_count
+        };
+    });
+    target.innerHTML = `
+        <div class="qa-answer-head">
+            <span class="pill">关键词 ${escapeHtml((data.tokens || []).join(' / ') || data.query || '未分词')}</span>
+            <span class="pill">候选 ${Number(data.candidate_count || 0)}</span>
+            <span class="pill">命中 ${citations.length}</span>
+            <span class="pill">${escapeHtml(data.mode || 'hybrid')}</span>
+            ${vectorMeta.model ? `<span class="pill">向量 ${escapeHtml(vectorMeta.model)}</span>` : ''}
+            ${data.retrieval_run_id ? `<span class="pill">检索 ${escapeHtml(String(data.retrieval_run_id).slice(0, 8))}</span>` : ''}
+        </div>
+        <div class="source-result-list">
+            ${citations.length ? citations.map((ref, index) => `
+                <button type="button" class="source-result-card" onclick="showSourceEvidenceFromEncoded('${sourcePayload(ref)}')">
+                    <span class="source-result-rank">${String(index + 1).padStart(2, '0')}</span>
+                    <span class="source-result-main">
+                        <strong>${escapeHtml(ref.weight || 'C')}级 · ${escapeHtml(ref.material || '资料')} ${escapeHtml(sourceLocation(ref))}</strong>
+                        <small>${escapeHtml(ref.section_title || ref.material_type || '课程资料')} · ${escapeHtml(citationStatusLabel(ref))}${typeof ref.retrieval_score === 'number' ? ` · score ${escapeHtml(ref.retrieval_score)}` : ''}${typeof ref.vector_score === 'number' ? ` · vector ${escapeHtml(ref.vector_score)}` : ''}</small>
+                        <em>${escapeHtml(compactText(ref.snippet || ref.quote || '', 150))}</em>
+                    </span>
+                </button>
+            `).join('') : '<p class="text-secondary">没有检索到匹配片段。换一个课程关键词，或先上传更完整的老师资料。</p>'}
+        </div>
     `;
 }
 
@@ -745,6 +829,7 @@ function renderLLMSettings(settings) {
     document.getElementById('st-provider').value = settings.provider || 'dashscope';
     document.getElementById('st-base-url').value = settings.base_url || '';
     document.getElementById('st-model').value = settings.model || '';
+    document.getElementById('st-embedding-model').value = settings.embedding_model || '';
     document.getElementById('st-api-key').value = '';
     document.getElementById('st-api-key').placeholder = settings.api_key_set
         ? `已保存：${settings.api_key_preview}`
@@ -778,6 +863,7 @@ function collectLLMSettingsForm() {
         provider: document.getElementById('st-provider').value,
         base_url: document.getElementById('st-base-url').value.trim(),
         model: document.getElementById('st-model').value.trim(),
+        embedding_model: document.getElementById('st-embedding-model').value.trim(),
         enable_thinking: document.getElementById('st-enable-thinking').checked,
         timeout: Number(document.getElementById('st-timeout').value || 120),
         online_source_timeout: Number(document.getElementById('st-online-timeout').value || 25),
@@ -814,6 +900,13 @@ function setupForms() {
         });
     });
     document.getElementById('btn-ask-source').addEventListener('click', askCourseSources);
+    document.getElementById('btn-search-source').addEventListener('click', searchCourseEvidence);
+    document.getElementById('source-search-query').addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            searchCourseEvidence();
+        }
+    });
     document.querySelectorAll('.studio-card').forEach(card => {
         card.addEventListener('click', () => generateStudyArtifact(card.dataset.artifactType, card));
     });
@@ -1825,12 +1918,55 @@ function sourcePayload(ref) {
     const payload = {
         topic: ref.topic || '',
         importance: ref.importance || '',
+        citation_id: ref.citation_id || ref.id || '',
+        chunk_id: ref.chunk_id || '',
+        material_id: ref.material_id || '',
         material: ref.material || '资料',
-        page: ref.page || 1,
+        material_type: ref.material_type || '',
+        page: ref.page || ref.page_number || 1,
+        page_number: ref.page_number || ref.page || 1,
+        slide: ref.slide || ref.slide_number || '',
+        slide_number: ref.slide_number || ref.slide || '',
+        section_title: ref.section_title || '',
         weight: ref.weight || 'C',
-        snippet: ref.snippet || ''
+        snippet: ref.snippet || ref.quote || '',
+        quote: ref.quote || ref.snippet || '',
+        char_start: ref.char_start ?? '',
+        char_end: ref.char_end ?? '',
+        retrieval_run_id: ref.retrieval_run_id || '',
+        retrieval_score: ref.retrieval_score ?? '',
+        vector_score: ref.vector_score ?? '',
+        retrieval_sources: ref.retrieval_sources || [],
+        embedding_model: ref.embedding_model || '',
+        embedding_provider: ref.embedding_provider || '',
+        token_count: ref.token_count ?? '',
+        verifier_status: ref.verifier_status || '',
+        confidence: ref.confidence ?? '',
+        reason: ref.reason || ''
     };
     return encodeURIComponent(JSON.stringify(payload));
+}
+
+function sourceLocation(ref) {
+    if (ref.slide || ref.slide_number) return `slide ${ref.slide || ref.slide_number}`;
+    return `p.${ref.page || ref.page_number || 1}`;
+}
+
+function citationStatusLabel(ref) {
+    const status = ref.verifier_status || '';
+    if (status === 'verified') return '已核验';
+    if (status === 'normalized_verified') return '弱核验';
+    if (status === 'unverified') return '需复核';
+    if (status === 'missing_quote') return '无摘录';
+    return '来源';
+}
+
+function citationStatusClass(ref) {
+    const status = ref.verifier_status || '';
+    if (status === 'verified') return 'citation-status citation-status-ok';
+    if (status === 'normalized_verified') return 'citation-status citation-status-warn';
+    if (status === 'unverified' || status === 'missing_quote') return 'citation-status citation-status-danger';
+    return 'citation-status';
 }
 
 function compactText(value, max = 100) {
@@ -1846,11 +1982,26 @@ window.showSourceEvidenceFromEncoded = function(encoded) {
         ref = {};
     }
     const body = document.getElementById('source-modal-body');
+    const confidence = ref.confidence === '' ? '--' : `${Math.round(Number(ref.confidence) * 100)}%`;
+    const range = ref.char_start !== '' && ref.char_end !== '' ? `${ref.char_start} - ${ref.char_end}` : '未记录';
     body.innerHTML = `
-        <div class="metric-row"><span>考点</span><strong>${escapeHtml(ref.topic || '未标注')}</strong></div>
-        <div class="metric-row"><span>资料</span><strong>${escapeHtml(ref.material || '资料')}</strong></div>
-        <div class="metric-row"><span>位置</span><strong>${escapeHtml(ref.weight || 'C')}级 · p.${escapeHtml(String(ref.page || 1))}</strong></div>
-        <div class="source-snippet">${escapeHtml(ref.snippet || '暂无摘录。')}</div>
+        <div class="source-modal-grid">
+            <div class="metric-row"><span>考点</span><strong>${escapeHtml(ref.topic || '未标注')}</strong></div>
+            <div class="metric-row"><span>资料</span><strong>${escapeHtml(ref.material || '资料')}</strong></div>
+            <div class="metric-row"><span>类型</span><strong>${escapeHtml(ref.material_type || '课程资料')}</strong></div>
+            <div class="metric-row"><span>位置</span><strong>${escapeHtml(ref.weight || 'C')}级 · ${escapeHtml(sourceLocation(ref))}</strong></div>
+            <div class="metric-row"><span>章节</span><strong>${escapeHtml(ref.section_title || '未标注')}</strong></div>
+            <div class="metric-row"><span>核验</span><strong>${escapeHtml(citationStatusLabel(ref))} · ${escapeHtml(confidence)}</strong></div>
+            <div class="metric-row"><span>字符范围</span><strong>${escapeHtml(range)}</strong></div>
+            <div class="metric-row"><span>引用 ID</span><strong>${escapeHtml(ref.citation_id || ref.chunk_id || '未记录')}</strong></div>
+            <div class="metric-row"><span>检索运行</span><strong>${escapeHtml(ref.retrieval_run_id || '未记录')}</strong></div>
+            <div class="metric-row"><span>检索分</span><strong>${escapeHtml(ref.retrieval_score === '' ? '--' : ref.retrieval_score)}</strong></div>
+            <div class="metric-row"><span>向量分</span><strong>${escapeHtml(ref.vector_score === '' ? '--' : ref.vector_score)}</strong></div>
+            <div class="metric-row"><span>召回源</span><strong>${escapeHtml((ref.retrieval_sources || []).join(' / ') || '未记录')}</strong></div>
+            <div class="metric-row"><span>向量模型</span><strong>${escapeHtml(ref.embedding_model || 'local-hash-v1')}</strong></div>
+        </div>
+        <div class="source-snippet">${escapeHtml(ref.snippet || ref.quote || '暂无摘录。')}</div>
+        ${ref.reason ? `<p class="source-reason">${escapeHtml(ref.reason)}</p>` : ''}
     `;
     document.getElementById('modal-source').classList.add('active');
 };

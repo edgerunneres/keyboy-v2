@@ -1,16 +1,18 @@
-# KeyBoy V2 — 智能课程复习系统
+# KeyBoy V2-1.1 — 可信课程复习系统
 
-> **🌟 注意**：这是软件工程课程设计项目的**升级版（第二版）**。如果您在寻找本项目的**第一版**（智能专业搜索引擎），请移步至 [keyboy-ai-search](https://github.com/edgerunneres/keyboy-ai-search)。
+> 这是从 `keyboy-v2` 复制出来的独立改造版本。原 `keyboy-v2` 保持不动；本目录用于验证 v2-1.1 的可信资料问答、结构化解析和引用核验底座。
 
-KeyBoy V2 是一个 LLM 驱动的智能课程复习辅助系统。上传课程资料后，系统自动生成课程画像、知识图谱、学习计划、练习题、模拟考试包、错题分析和学习资源推荐，帮助高校学生高效备考。
+KeyBoy V2-1.1 是一个 LLM 驱动的高校考试复习系统。它保留 V2 的课程画像、知识图谱、学习计划、练习题、错题、资源推荐和考前包，并新增 P0/P1/P2 基础：结构化资料解析、全文检索、向量召回、混合重排、独立证据搜索、引用核验、检索运行记录和更清晰的可信资料问答 UI。
 
 ## 快速运行
 
 ### 1. 安装依赖
 
 ```bash
-pip install -r requirements.txt
+python3.12 -m pip install -r requirements.txt
 ```
+
+需要 Python 3.10+，推荐 Python 3.12。macOS 系统自带 `python3` 可能是 3.9，不能直接运行本项目。
 
 ### 2. 配置大模型 API（可选）
 
@@ -30,19 +32,24 @@ $env:KEYBOY_LLM_MODEL="gpt-4o"
 
 > 不设置 API Key 时，系统使用 deterministic fallback 保证可演示。
 
+Embedding 模型名是可选配置。留空时系统使用本地 `local-hash-v1` 向量；填写 OpenAI-compatible embedding model 后，会复用同一个 Base URL 和 API Key 调 `/embeddings`。
+
 ### 3. 启动服务
 
 ```bash
-python run.py
+python3.12 run.py --port 8789
 ```
 
-浏览器打开 `http://127.0.0.1:8788`
+浏览器打开 `http://127.0.0.1:8789`
 
 ## 核心功能
 
 | 功能 | 说明 |
 |---|---|
 | 📚 课程管理 | 创建课程、上传 PDF/DOCX/PPTX/TXT 资料 |
+| 🔎 可信资料问答 | 返回 `retrieval_run_id`、核验引用、无法支撑的 claim |
+| 🧾 证据搜索 | 直接按关键词定位课程片段、页码、权重、检索分、向量分和引用核验状态 |
+| 📄 结构化解析 | 资料解析保留 page/slide/section/char span 元数据 |
 | 🎯 课程画像 | LLM 分析资料自动推断考试类型、核心考点、老师偏好 |
 | 🗺️ 知识图谱 | 自动提取知识点，标注重要性与考试题型 |
 | 📅 学习计划 | 根据剩余时间和目标分数生成个性化复习计划 |
@@ -57,7 +64,9 @@ python run.py
 - **后端**：Python 标准库 HTTP Server + SQLite
 - **前端**：原生 HTML/CSS/JS，支持 PWA 离线访问
 - **AI 引擎**：多 Agent 协作（CourseProfile / KnowledgeMap / StudyPlan / QuestionGen / AnswerEval / ExamPack / ResourceDiscovery / Dashboard）
-- **文档解析**：支持 PDF、DOCX、PPTX、TXT 格式
+- **RAG 底座**：结构化解析 + SQLite FTS5 + 关键词 fallback + vector cosine + hybrid rerank + material diversity + 引用核验 + 检索回放
+- **数据一致性**：上传和资源导入使用事务写入 Material/Page/Chunk/FTS，启动迁移会清理旧学习记录孤儿引用
+- **文档解析**：支持 PDF、DOCX、PPTX、TXT 格式，并保留页/slide/section 元数据
 
 ## 目录结构
 
@@ -75,7 +84,15 @@ requirements.txt  Python 依赖
 启动服务后运行端到端测试：
 
 ```bash
-python test_pipeline.py
+KEYBOY_TEST_BASE_URL=http://127.0.0.1:8789/api python3.12 test_pipeline.py
+```
+
+测试会检查 `/ask` 是否返回 `retrieval_run_id`、`verified_citations`、`unsupported_claims` 等 v2-1.1 字段，也会验证 `/search` 独立证据检索、hybrid ranker、vector-only 检索和长文本引用核验。
+
+单独运行 RAG 评测：
+
+```bash
+KEYBOY_TEST_BASE_URL=http://127.0.0.1:8789/api python3.12 rag_eval.py
 ```
 
 ## 许可证

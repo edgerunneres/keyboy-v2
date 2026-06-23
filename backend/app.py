@@ -12,6 +12,7 @@ import cgi
 
 from . import database as db
 from . import ingest
+from . import retrieval
 from .agents import KeyBoyV2System, classify_material, insert_topics, parse_topic_row, safe_json_load
 from .jobs import JOBS
 
@@ -32,6 +33,69 @@ def _read_json(handler: BaseHTTPRequestHandler) -> dict:
     if length <= 0:
         return {}
     return json.loads(handler.rfile.read(length) or b"{}")
+
+
+def _store_parsed_document(course_id: str, material_id: str, filename: str, parsed: dict, conn) -> list[dict]:
+    for page in parsed.get("pages") or []:
+        page_id = db.generate_id()
+        page["id"] = page_id
+        conn.execute(
+            """
+            INSERT INTO DocumentPage (
+                id, material_id, course_id, page_number, slide_number, section_title,
+                text, char_start, char_end, metadata_json
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                page_id,
+                material_id,
+                course_id,
+                page.get("page_number"),
+                page.get("slide_number"),
+                page.get("section_title") or "",
+                page.get("text") or "",
+                page.get("char_start"),
+                page.get("char_end"),
+                _json_dumps(page.get("metadata") or {}),
+            ),
+        )
+
+    chunks = ingest.chunk_document(parsed)
+    for chunk in chunks:
+        chunk_id = db.generate_id()
+        chunk["id"] = chunk_id
+        chunk["course_id"] = course_id
+        chunk["material_id"] = material_id
+        conn.execute(
+            """
+            INSERT INTO Chunk (
+                id, material_id, course_id, document_page_id, ordinal, page_number,
+                slide_number, section_title, char_start, char_end, content_hash,
+                text, token_count, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                chunk_id,
+                material_id,
+                course_id,
+                chunk.get("document_page_id"),
+                chunk.get("ordinal"),
+                chunk.get("page_number"),
+                chunk.get("slide_number"),
+                chunk.get("section_title") or "",
+                chunk.get("char_start"),
+                chunk.get("char_end"),
+                chunk.get("content_hash"),
+                chunk.get("text") or "",
+                chunk.get("token_count"),
+                "ready",
+            ),
+        )
+        retrieval.insert_chunk_fts(chunk, filename=filename, conn=conn)
+        retrieval.insert_chunk_embedding(chunk, conn=conn, force_local=True)
+    return chunks
 
 
 def _generate_study_plan(course_id: str, data: dict) -> dict:
@@ -189,9 +253,51 @@ def _create_demo_course() -> dict:
             (material_id, course_id, filename, ".txt", material_type, weight_level, "demo://seed", text, "parsed"),
         )
         for idx, chunk in enumerate(ingest.chunk_text(text)):
+            chunk_id = db.generate_id()
             db.execute(
-                "INSERT INTO Chunk (id, material_id, course_id, page_number, text) VALUES (?, ?, ?, ?, ?)",
-                (db.generate_id(), material_id, course_id, idx + 1, chunk),
+                """
+                INSERT INTO Chunk (
+                    id, material_id, course_id, ordinal, page_number, section_title,
+                    char_start, char_end, content_hash, text, token_count, status
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    chunk_id,
+                    material_id,
+                    course_id,
+                    idx + 1,
+                    idx + 1,
+                    filename,
+                    0,
+                    len(chunk),
+                    ingest.content_hash(chunk),
+                    chunk,
+                    ingest.estimate_tokens(chunk),
+                    "ready",
+                ),
+            )
+            retrieval.insert_chunk_fts(
+                {
+                    "id": chunk_id,
+                    "course_id": course_id,
+                    "material_id": material_id,
+                    "content_hash": ingest.content_hash(chunk),
+                    "section_title": filename,
+                    "text": chunk,
+                },
+                filename=filename,
+            )
+            retrieval.insert_chunk_embedding(
+                {
+                    "id": chunk_id,
+                    "course_id": course_id,
+                    "material_id": material_id,
+                    "content_hash": ingest.content_hash(chunk),
+                    "section_title": filename,
+                    "text": chunk,
+                },
+                force_local=True,
             )
 
     demo_source = [
@@ -605,6 +711,20 @@ class KeyBoyV2Handler(BaseHTTPRequestHandler):
             self._json(SYSTEM.qa_agent.ask(course_id, data.get("question", "")))
             return
 
+        if path.startswith("/api/courses/") and path.endswith("/search"):
+            course_id = path.split("/")[3]
+            data = _read_json(self)
+            self._json(
+                retrieval.search_course(
+                    course_id,
+                    data.get("query") or "",
+                    limit=int(data.get("top_k") or 8),
+                    mode=data.get("mode") or "hybrid",
+                    filters=data.get("filters") if isinstance(data.get("filters"), dict) else None,
+                )
+            )
+            return
+
         if path.startswith("/api/courses/") and path.endswith("/materials/upload"):
             course_id = path.split("/")[3]
             content_type = self.headers.get("Content-Type", "")
@@ -619,22 +739,28 @@ class KeyBoyV2Handler(BaseHTTPRequestHandler):
                     with open(file_path, "wb") as f:
                         f.write(fileitem.file.read())
                     
-                    text = ingest.parse_text(str(file_path))
+                    parsed = ingest.parse_document(str(file_path))
+                    text = parsed.get("text") or ""
                     m_id = db.generate_id()
                     material_type, weight_level = classify_material(filename, text)
-                    db.execute("""
-                        INSERT INTO Material (id, course_id, filename, file_type, material_type, weight_level, path, parsed_text, status)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, (m_id, course_id, filename, ext, material_type, weight_level, str(file_path), text, "parsed"))
-                    
-                    chunks = ingest.chunk_text(text)
-                    for i, c in enumerate(chunks):
-                        db.execute("""
-                            INSERT INTO Chunk (id, material_id, course_id, page_number, text)
-                            VALUES (?, ?, ?, ?, ?)
-                        """, (db.generate_id(), m_id, course_id, i+1, c))
-                        
-                    self._json({"id": m_id, "chunks": len(chunks), "material_type": material_type, "weight_level": weight_level})
+                    with db.transaction() as conn:
+                        conn.execute("""
+                            INSERT INTO Material (id, course_id, filename, file_type, material_type, weight_level, path, parsed_text, status)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """, (m_id, course_id, filename, ext, material_type, weight_level, str(file_path), text, "parsed"))
+
+                        chunks = _store_parsed_document(course_id, m_id, filename, parsed, conn)
+
+                    self._json(
+                        {
+                            "id": m_id,
+                            "chunks": len(chunks),
+                            "pages": len(parsed.get("pages") or []),
+                            "material_type": material_type,
+                            "weight_level": weight_level,
+                            "ingest_mode": "structured_v2_1_1",
+                        }
+                    )
                     return
             self.send_error(400)
             return

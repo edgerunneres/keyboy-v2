@@ -9,6 +9,8 @@ env/
 
 # Runtime data
 data/keyboy.db
+data/*.db-shm
+data/*.db-wal
 data/llm_settings.json
 data/uploads/*
 !data/uploads/.gitkeep

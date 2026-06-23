@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import html
 import json
 import re
@@ -13,6 +14,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
 from . import database as db
+from . import citations as citation_utils
+from . import retrieval as retrieval_engine
 from .llm import LLMProvider
 
 
@@ -140,7 +143,9 @@ def weight_rank(level: str | None) -> int:
 def load_chunks(course_id: str, limit: int = 80) -> list[dict[str, Any]]:
     return db.query_all(
         """
-        SELECT c.id, c.material_id, c.page_number, c.text,
+        SELECT c.id, c.material_id, c.document_page_id, c.ordinal,
+               c.page_number, c.slide_number, c.section_title,
+               c.char_start, c.char_end, c.content_hash, c.text, c.token_count,
                m.filename, m.material_type, m.weight_level
         FROM Chunk c
         JOIN Material m ON m.id = c.material_id
@@ -159,11 +164,18 @@ def load_chunks(course_id: str, limit: int = 80) -> list[dict[str, Any]]:
 
 def source_ref_from_chunk(chunk: dict[str, Any], snippet_limit: int = 150) -> dict[str, Any]:
     return {
+        "chunk_id": chunk.get("id"),
         "material_id": chunk.get("material_id"),
         "material": chunk.get("filename") or "未知资料",
         "material_type": chunk.get("material_type") or "其他资料",
         "weight": chunk.get("weight_level") or "C",
         "page": chunk.get("page_number") or 1,
+        "page_number": chunk.get("page_number") or 1,
+        "slide": chunk.get("slide_number"),
+        "slide_number": chunk.get("slide_number"),
+        "section_title": chunk.get("section_title") or "",
+        "char_start": chunk.get("char_start"),
+        "char_end": chunk.get("char_end"),
         "snippet": compact_snippet(chunk.get("text") or "", snippet_limit),
     }
 
@@ -896,13 +908,27 @@ class SourceQAAgent:
             return {"error": "问题不能为空。"}
 
         course = db.query_one("SELECT * FROM Course WHERE id = ?", (course_id,)) or {}
-        chunks = self._rank_chunks(course_id, question, limit=6)
+        retrieval_pack = retrieval_engine.search_course(course_id, question, limit=6)
+        chunks = retrieval_pack.get("chunks") or self._rank_chunks(course_id, question, limit=6)
         topics = self._related_topics(course_id, question, limit=5)
         resources = db.query_all(
             "SELECT id, title, platform, url, summary, score, risk_level, watch_priority, matched_topics_json FROM Resource WHERE course_id = ? ORDER BY score DESC LIMIT 6",
             (course_id,),
         )
-        fallback = self._local_answer(course, question, chunks, topics, resources)
+        verified_citations = retrieval_pack.get("citations") or [
+            source_ref_from_chunk(chunk, snippet_limit=180) for chunk in chunks[:4]
+        ]
+        fallback = self._local_answer(course, question, chunks, topics, resources, verified_citations)
+        fallback["retrieval_run_id"] = retrieval_pack.get("retrieval_run_id")
+        fallback["candidate_count"] = retrieval_pack.get("candidate_count", len(chunks))
+        fallback["verified_citations"] = verified_citations
+        fallback["citations"] = verified_citations
+        fallback["unsupported_claims"] = citation_utils.unsupported_claims_for_answer(
+            fallback.get("answer_markdown") or "",
+            verified_citations,
+        )
+        if verified_citations and not fallback["unsupported_claims"]:
+            fallback["confidence"] = "高" if any(ref.get("weight") in {"S", "A", "B"} for ref in verified_citations) else "中"
         fallback["mode"] = "fast_grounded"
         return fallback
 
@@ -946,8 +972,9 @@ class SourceQAAgent:
         chunks: list[dict[str, Any]],
         topics: list[dict[str, Any]],
         resources: list[dict[str, Any]],
+        verified_citations: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
-        citations = [source_ref_from_chunk(chunk, snippet_limit=180) for chunk in chunks[:4]]
+        citations = verified_citations or [source_ref_from_chunk(chunk, snippet_limit=180) for chunk in chunks[:4]]
         topic_names = [topic.get("name") for topic in topics if topic.get("name")]
         lines = [
             f"### 回答：{question}",
@@ -964,7 +991,14 @@ class SourceQAAgent:
             lines.append("")
             lines.append("可引用的证据片段：")
             for ref in citations[:3]:
-                lines.append(f"- [{ref.get('weight')}] {ref.get('material')} p.{ref.get('page')}：{compact_snippet(ref.get('snippet') or '', 90)}")
+                location = f"p.{ref.get('page') or ref.get('page_number') or 1}"
+                if ref.get("slide"):
+                    location = f"slide {ref.get('slide')}"
+                status = ref.get("verifier_status") or "source"
+                lines.append(
+                    f"- [{ref.get('weight')}] {ref.get('material')} {location} "
+                    f"({status})：{compact_snippet(ref.get('snippet') or ref.get('quote') or '', 90)}"
+                )
         elif resources:
             lines.append("当前上传资料证据不足，只能参考网络研究结果。网络资料应作为补理解，不能压过老师资料。")
         else:
@@ -1057,41 +1091,87 @@ class StudyArtifactAgent:
                 resource.get("recommendation") or resource.get("use_case") or "只看与知识地图匹配的部分，确认有用后再回到老师资料刷题。",
             ]
         ).strip() + "\n"
-        artifact = self._save(
-            course_id,
-            "resource_digest",
-            title,
-            markdown,
-            [],
-            {"resource_id": resource_id, "url": resource.get("url"), "platform": resource.get("platform")},
-        )
         material_id = db.generate_id()
         safe_title = compact_snippet(resource.get("title") or "网络资源", 60)
-        db.execute(
-            """
-            INSERT INTO Material (id, course_id, filename, file_type, material_type, weight_level, path, parsed_text, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                material_id,
+        with db.transaction() as conn:
+            artifact = self._save(
                 course_id,
-                f"网络资源摘要 - {safe_title}.md",
-                ".md",
-                "网络资源摘要",
-                "E",
-                resource.get("url") or "",
+                "resource_digest",
+                title,
                 markdown,
-                "imported",
-            ),
-        )
-        for idx, chunk in enumerate(re.split(r"\n{2,}", markdown)):
-            text = chunk.strip()
-            if not text:
-                continue
-            db.execute(
-                "INSERT INTO Chunk (id, material_id, course_id, page_number, text) VALUES (?, ?, ?, ?, ?)",
-                (db.generate_id(), material_id, course_id, idx + 1, text),
+                [],
+                {"resource_id": resource_id, "url": resource.get("url"), "platform": resource.get("platform")},
+                conn=conn,
             )
+            conn.execute(
+                """
+                INSERT INTO Material (id, course_id, filename, file_type, material_type, weight_level, path, parsed_text, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    material_id,
+                    course_id,
+                    f"网络资源摘要 - {safe_title}.md",
+                    ".md",
+                    "网络资源摘要",
+                    "E",
+                    resource.get("url") or "",
+                    markdown,
+                    "imported",
+                ),
+            )
+            for idx, chunk in enumerate(re.split(r"\n{2,}", markdown)):
+                text = chunk.strip()
+                if not text:
+                    continue
+                chunk_id = db.generate_id()
+                conn.execute(
+                    """
+                    INSERT INTO Chunk (
+                        id, material_id, course_id, ordinal, page_number, section_title,
+                        char_start, char_end, content_hash, text, token_count, status
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        chunk_id,
+                        material_id,
+                        course_id,
+                        idx + 1,
+                        idx + 1,
+                        "网络资源摘要",
+                        0,
+                        len(text),
+                        hashlib.sha256(text.encode("utf-8", errors="ignore")).hexdigest(),
+                        text,
+                        max(1, len(text) // 2),
+                        "ready",
+                    ),
+                )
+                retrieval_engine.insert_chunk_fts(
+                    {
+                        "id": chunk_id,
+                        "course_id": course_id,
+                        "material_id": material_id,
+                        "content_hash": hashlib.sha256(text.encode("utf-8", errors="ignore")).hexdigest(),
+                        "section_title": "网络资源摘要",
+                        "text": text,
+                    },
+                    filename=f"网络资源摘要 - {safe_title}.md",
+                    conn=conn,
+                )
+                retrieval_engine.insert_chunk_embedding(
+                    {
+                        "id": chunk_id,
+                        "course_id": course_id,
+                        "material_id": material_id,
+                        "content_hash": hashlib.sha256(text.encode("utf-8", errors="ignore")).hexdigest(),
+                        "section_title": "网络资源摘要",
+                        "text": text,
+                    },
+                    conn=conn,
+                    force_local=True,
+                )
         artifact["material_id"] = material_id
         return artifact
 
@@ -1194,9 +1274,11 @@ class StudyArtifactAgent:
         markdown: str,
         source_refs: list[dict[str, Any]],
         metadata: dict[str, Any] | None = None,
+        conn=None,
     ) -> dict[str, Any]:
         artifact_id = db.generate_id()
-        db.execute(
+        executor = conn.execute if conn is not None else db.execute
+        executor(
             """
             INSERT INTO StudyArtifact (id, course_id, artifact_type, title, content_markdown, source_refs_json, metadata_json)
             VALUES (?, ?, ?, ?, ?, ?, ?)

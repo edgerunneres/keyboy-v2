@@ -111,6 +111,59 @@ CREATE TABLE IF NOT EXISTS Topic (
     FOREIGN KEY(course_id) REFERENCES Course(id)
 );
 
+CREATE TABLE IF NOT EXISTS ConceptNode (
+    id TEXT PRIMARY KEY,
+    course_id TEXT NOT NULL,
+    topic_id TEXT,
+    name TEXT NOT NULL,
+    category TEXT,
+    importance TEXT,
+    mastery_score REAL DEFAULT 0,
+    evidence_count INTEGER DEFAULT 0,
+    coverage_score REAL DEFAULT 0,
+    confidence TEXT,
+    status TEXT DEFAULT 'active',
+    metadata_json TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(course_id, topic_id),
+    FOREIGN KEY(course_id) REFERENCES Course(id),
+    FOREIGN KEY(topic_id) REFERENCES Topic(id)
+);
+
+CREATE TABLE IF NOT EXISTS ConceptRelation (
+    id TEXT PRIMARY KEY,
+    course_id TEXT NOT NULL,
+    source_node_id TEXT NOT NULL,
+    target_node_id TEXT NOT NULL,
+    relation_type TEXT,
+    weight REAL DEFAULT 0,
+    evidence_json TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(course_id) REFERENCES Course(id),
+    FOREIGN KEY(source_node_id) REFERENCES ConceptNode(id),
+    FOREIGN KEY(target_node_id) REFERENCES ConceptNode(id)
+);
+
+CREATE TABLE IF NOT EXISTS ConceptEvidence (
+    id TEXT PRIMARY KEY,
+    course_id TEXT NOT NULL,
+    concept_node_id TEXT NOT NULL,
+    chunk_id TEXT,
+    material_id TEXT,
+    material TEXT,
+    page_number INTEGER,
+    weight_level TEXT,
+    quote TEXT,
+    verifier_status TEXT,
+    coverage_score REAL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(course_id) REFERENCES Course(id),
+    FOREIGN KEY(concept_node_id) REFERENCES ConceptNode(id),
+    FOREIGN KEY(chunk_id) REFERENCES Chunk(id),
+    FOREIGN KEY(material_id) REFERENCES Material(id)
+);
+
 CREATE TABLE IF NOT EXISTS Question (
     id TEXT PRIMARY KEY,
     course_id TEXT,
@@ -313,5 +366,8 @@ CREATE INDEX IF NOT EXISTS idx_job_course_status ON Job(course_id, status);
 CREATE INDEX IF NOT EXISTS idx_document_page_course_material ON DocumentPage(course_id, material_id);
 CREATE INDEX IF NOT EXISTS idx_chunk_course_material ON Chunk(course_id, material_id);
 CREATE INDEX IF NOT EXISTS idx_chunk_embedding_course_model ON ChunkEmbedding(course_id, model);
+CREATE INDEX IF NOT EXISTS idx_concept_node_course_importance ON ConceptNode(course_id, importance);
+CREATE INDEX IF NOT EXISTS idx_concept_relation_course_source ON ConceptRelation(course_id, source_node_id);
+CREATE INDEX IF NOT EXISTS idx_concept_evidence_course_node ON ConceptEvidence(course_id, concept_node_id);
 CREATE INDEX IF NOT EXISTS idx_retrieval_run_course_created ON RetrievalRun(course_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_citation_retrieval ON Citation(retrieval_run_id);

@@ -221,6 +221,7 @@ function switchView(viewId) {
     else if (viewId === 'exam-strategy') loadExamStrategy();
     else if (viewId === 'open-book') loadOpenBookIndex();
     else if (viewId === 'resources') loadResources();
+    else if (viewId === 'knowledge-map') loadKnowledgeMap();
 }
 
 function setActiveNav(viewId) {
@@ -418,8 +419,46 @@ function showJobTray(job) {
     tray.classList.toggle('done', job.status === 'succeeded');
     document.getElementById('job-label').innerText = job.label || '后台任务';
     document.getElementById('job-message').innerText = job.message || job.error || '执行中';
+    document.getElementById('job-message').title = job.error || job.message || '';
     document.getElementById('job-progress-bar').style.width = `${Math.max(2, Math.min(100, Number(job.progress || 0)))}%`;
     document.getElementById('btn-job-retry').style.display = job.status === 'failed' && lastJobRequest ? 'inline-flex' : 'none';
+}
+
+function renderLoadingState(message = '正在加载...', detail = '请稍等，系统正在处理课程资料。') {
+    return `
+        <div class="loading-state">
+            <span class="loading-spinner" aria-hidden="true"></span>
+            <div>
+                <strong>${escapeHtml(message)}</strong>
+                ${detail ? `<p>${escapeHtml(detail)}</p>` : ''}
+            </div>
+        </div>
+    `;
+}
+
+function renderErrorState(title = '加载失败', message = '未知错误', actionHtml = '') {
+    return `
+        <div class="error-state">
+            <strong>${escapeHtml(title)}</strong>
+            <p>${escapeHtml(message || '未知错误')}</p>
+            ${actionHtml}
+        </div>
+    `;
+}
+
+function setButtonLoading(button, loading, text) {
+    if (!button) return;
+    if (loading) {
+        if (!button.dataset.originalText) button.dataset.originalText = button.innerText;
+        button.classList.add('is-loading');
+        button.disabled = true;
+        if (text) button.innerText = text;
+    } else {
+        button.classList.remove('is-loading');
+        button.disabled = false;
+        button.innerText = text || button.dataset.originalText || button.innerText;
+        delete button.dataset.originalText;
+    }
 }
 
 async function loadResources() {
@@ -435,7 +474,7 @@ async function loadResources() {
         renderResources(data, brief);
     } catch (err) {
         document.getElementById('research-brief').innerHTML = '';
-        document.getElementById('resources-list').innerHTML = `<div class="glass-panel"><p class="text-danger">读取研究结果失败：${escapeHtml(err.message)}</p></div>`;
+        document.getElementById('resources-list').innerHTML = `<div class="glass-panel">${renderErrorState('读取研究结果失败', err.message)}</div>`;
     }
 }
 
@@ -621,7 +660,8 @@ window.importResource = async function(resourceId, button) {
         await loadStudyArtifacts();
     } catch (err) {
         button.innerText = originalText;
-        alert(`资源入库失败：${err.message}`);
+        document.getElementById('artifact-status').style.display = 'block';
+        document.getElementById('artifact-status').innerHTML = renderErrorState('资源入库失败', err.message);
     } finally {
         button.disabled = false;
     }
@@ -639,7 +679,7 @@ async function askCourseSources() {
     const originalText = button.innerText;
     button.innerText = '正在查资料...';
     button.disabled = true;
-    target.innerHTML = '<p class="text-secondary">正在从知识库、知识地图和网络研究结果中找证据...</p>';
+    target.innerHTML = renderLoadingState('正在查找证据', '正在从知识库、知识地图和网络研究结果中找证据。');
     try {
         const res = await fetch(`/api/courses/${currentCourseId}/ask`, {
             method: 'POST',
@@ -650,7 +690,7 @@ async function askCourseSources() {
         if (!res.ok || data.error) throw new Error(data.error || '问答失败');
         renderQAResult(data);
     } catch (err) {
-        target.innerHTML = `<p class="text-danger">回答失败：${escapeHtml(err.message)}</p>`;
+        target.innerHTML = renderErrorState('回答失败', err.message);
     } finally {
         button.innerText = originalText;
         button.disabled = false;
@@ -710,7 +750,7 @@ async function searchCourseEvidence() {
     const originalText = button.innerText;
     button.innerText = '搜索中...';
     button.disabled = true;
-    target.innerHTML = '<p class="text-secondary">正在检索课程资料、页码和可核验证据...</p>';
+    target.innerHTML = renderLoadingState('正在检索证据', '正在定位课程资料、页码、片段和引用可信度。');
     try {
         const res = await fetch(`/api/courses/${currentCourseId}/search`, {
             method: 'POST',
@@ -721,7 +761,7 @@ async function searchCourseEvidence() {
         if (!res.ok || data.error) throw new Error(data.error || '证据搜索失败');
         renderEvidenceSearchResult(data);
     } catch (err) {
-        target.innerHTML = `<p class="text-danger">证据搜索失败：${escapeHtml(err.message)}</p>`;
+        target.innerHTML = renderErrorState('证据搜索失败', err.message);
     } finally {
         button.innerText = originalText;
         button.disabled = false;
@@ -774,9 +814,10 @@ async function loadStudyArtifacts() {
     try {
         const res = await fetch(`/api/courses/${currentCourseId}/study-artifacts`);
         const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || '读取考试材料失败');
         renderStudyArtifacts(data);
     } catch (err) {
-        document.getElementById('artifact-list').innerHTML = `<div class="glass-panel"><p class="text-danger">读取学习产物失败：${escapeHtml(err.message)}</p></div>`;
+        document.getElementById('artifact-list').innerHTML = `<div class="glass-panel">${renderErrorState('读取考试材料失败', err.message)}</div>`;
     }
 }
 
@@ -786,8 +827,8 @@ async function generateStudyArtifact(type, button) {
     const originalText = button.querySelector('strong')?.innerText || button.innerText;
     status.style.display = 'block';
     status.classList.remove('danger');
-    status.innerText = `正在生成 ${originalText}...`;
-    button.disabled = true;
+    status.innerHTML = renderLoadingState(`正在生成 ${originalText}`, '生成完成后会自动保存到下方列表。');
+    setButtonLoading(button, true, '生成中...');
     try {
         const data = await startCourseJob('generate-study-artifact', { artifact_type: type }, { label: originalText });
         if (data.error) throw new Error(data.error || '生成失败');
@@ -795,9 +836,9 @@ async function generateStudyArtifact(type, button) {
         await loadStudyArtifacts();
     } catch (err) {
         status.classList.add('danger');
-        status.innerText = `生成失败：${err.message}`;
+        status.innerHTML = renderErrorState('生成失败', err.message);
     } finally {
-        button.disabled = false;
+        setButtonLoading(button, false);
     }
 }
 
@@ -807,7 +848,7 @@ function renderStudyArtifacts(artifacts) {
         list.innerHTML = `
             <div class="glass-panel resource-empty">
                 <h4>还没有学习产物</h4>
-                <p class="text-secondary mt-4">点击上方任意卡片，把课程资料生成笔记、闪卡、小测、思维导图大纲或双人讲解稿。</p>
+                <p class="text-secondary mt-4">先上传资料并生成知识地图，再生成结构化笔记、速记卡、考点自测或考点关系图。</p>
             </div>
         `;
         return;
@@ -815,13 +856,93 @@ function renderStudyArtifacts(artifacts) {
     list.innerHTML = artifacts.map(artifact => `
         <details class="artifact-card glass-panel">
             <summary>
-                <span class="resource-platform">${escapeHtml(artifact.artifact_label || artifact.artifact_type || '学习产物')}</span>
+                <span class="resource-platform">${escapeHtml(artifactLabel(artifact.artifact_type, artifact.artifact_label))}</span>
                 <strong>${escapeHtml(artifact.title || '未命名产物')}</strong>
                 <small>${escapeHtml(new Date(artifact.created_at).toLocaleString())}</small>
             </summary>
-            <div class="markdown-body artifact-body">${marked.parse(artifact.content_markdown || '')}</div>
+            ${renderArtifactBody(artifact)}
         </details>
     `).join('');
+}
+
+function artifactLabel(type, fallback) {
+    const labels = {
+        study_guide: '结构化笔记',
+        flashcards: '速记卡',
+        quiz: '考点自测',
+        mind_map: '考点关系图',
+        audio_script: '讲解稿（可选）'
+    };
+    return labels[type] || fallback || '考试材料';
+}
+
+function renderArtifactBody(artifact) {
+    const type = artifact.artifact_type || '';
+    const markdown = artifact.content_markdown || '';
+    if (type === 'flashcards') return renderFlashcardArtifact(markdown);
+    if (type === 'mind_map') return renderMindMapArtifact(markdown);
+    if (type === 'quiz') return `<div class="artifact-body artifact-quiz markdown-body">${marked.parse(markdown)}</div>`;
+    return `<div class="markdown-body artifact-body">${marked.parse(markdown)}</div>`;
+}
+
+function renderFlashcardArtifact(markdown) {
+    const cards = [];
+    let front = '';
+    markdown.split('\n').forEach(line => {
+        const text = line.replace(/^[-*#\s]+/, '').trim();
+        if (text.startsWith('正面：') || text.startsWith('正面:')) {
+            front = text.replace(/^正面[:：]\s*/, '');
+        } else if ((text.startsWith('背面：') || text.startsWith('背面:')) && front) {
+            cards.push({ front, back: text.replace(/^背面[:：]\s*/, '') });
+            front = '';
+        }
+    });
+    if (!cards.length) return `<div class="markdown-body artifact-body">${marked.parse(markdown)}</div>`;
+    return `
+        <div class="artifact-body artifact-flashcard-grid">
+            ${cards.slice(0, 12).map(card => `
+                <article class="artifact-flashcard">
+                    <div class="artifact-flashcard-face">
+                        <span>正面</span>
+                        <strong>${escapeHtml(card.front)}</strong>
+                    </div>
+                    <div class="artifact-flashcard-face is-back">
+                        <span>背面</span>
+                        <p>${escapeHtml(card.back)}</p>
+                    </div>
+                </article>
+            `).join('')}
+        </div>
+    `;
+}
+
+function renderMindMapArtifact(markdown) {
+    const lines = markdown.split('\n')
+        .map(line => line.trim())
+        .filter(line => /^(#{1,3}\s+|[-*]\s+)/.test(line))
+        .map(line => line.replace(/^#{1,3}\s+/, '').replace(/^[-*]\s+/, '').replace(/\*\*/g, '').trim())
+        .filter(Boolean);
+    const root = lines[0] || '课程考点关系图';
+    const nodes = lines.slice(1, 13);
+    return `
+        <div class="artifact-body">
+            <div class="mind-map-canvas">
+                <div class="mind-map-root">${escapeHtml(root)}</div>
+                <div class="mind-map-node-grid">
+                    ${nodes.length ? nodes.map((node, index) => `
+                        <div class="mind-map-node" style="--node-index:${index + 1}">
+                            <span>${String(index + 1).padStart(2, '0')}</span>
+                            <strong>${escapeHtml(compactText(node, 52))}</strong>
+                        </div>
+                    `).join('') : '<p class="text-secondary">没有可视化节点，先生成知识地图或补充资料。</p>'}
+                </div>
+            </div>
+            <details class="mind-map-raw">
+                <summary>查看原始大纲</summary>
+                <div class="markdown-body">${marked.parse(markdown)}</div>
+            </details>
+        </div>
+    `;
 }
 
 function renderLLMSettings(settings) {
@@ -832,11 +953,12 @@ function renderLLMSettings(settings) {
     document.getElementById('st-embedding-model').value = settings.embedding_model || '';
     document.getElementById('st-api-key').value = '';
     document.getElementById('st-api-key').placeholder = settings.api_key_set
-        ? `已保存：${settings.api_key_preview}`
+        ? `当前运行已配置：${settings.api_key_preview}`
         : 'sk-... / 百炼 API Key';
+    const sourceLabel = settings.api_key_source === 'environment' ? '环境变量' : '本次运行';
     document.getElementById('st-key-status').innerText = settings.api_key_set
-        ? `已保存 API Key：${settings.api_key_preview}。留空保存不会覆盖。`
-        : '未保存 API Key。留空保存时不会覆盖已保存 Key。';
+        ? `当前 API Key 来自${sourceLabel}：${settings.api_key_preview}。不会写入本地文件。`
+        : '未配置 API Key。不会写入本地文件；留空保存时不会覆盖当前运行中的 Key。';
     document.getElementById('st-enable-thinking').checked = Boolean(settings.enable_thinking);
     document.getElementById('st-timeout').value = settings.timeout || 120;
     document.getElementById('st-online-timeout').value = settings.online_source_timeout || 25;
@@ -901,6 +1023,8 @@ function setupForms() {
     });
     document.getElementById('btn-ask-source').addEventListener('click', askCourseSources);
     document.getElementById('btn-search-source').addEventListener('click', searchCourseEvidence);
+    document.getElementById('btn-print-map').addEventListener('click', () => window.print());
+    document.getElementById('btn-print-open-book').addEventListener('click', () => window.print());
     document.getElementById('source-search-query').addEventListener('keydown', event => {
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -947,9 +1071,10 @@ function setupForms() {
                 body: JSON.stringify(data)
             });
             const json = await res.json();
+            if (!res.ok || json.error) throw new Error(json.error || '保存失败');
             llmSettings = json.settings;
             renderLLMSettings(llmSettings);
-            showSettingsStatus(`已保存：${llmSettings.provider} · ${llmSettings.model}`, 'success');
+            showSettingsStatus(`已在当前运行中生效：${llmSettings.provider} · ${llmSettings.model}。API Key 未写入本地文件。`, 'success');
         } catch (err) {
             showSettingsStatus(`保存失败：${err.message}`, 'danger');
         } finally {
@@ -1020,52 +1145,49 @@ function setupForms() {
         formData.append('file', fileInput.files[0]);
 
         const btn = e.target.querySelector('button');
-        const originalText = btn.innerText;
-        btn.innerText = '上传解析中...';
-        btn.disabled = true;
-
-        const res = await fetch(`/api/courses/${currentCourseId}/materials/upload`, {
-            method: 'POST',
-            body: formData
-        });
-        const result = await res.json();
-
-        btn.innerText = originalText;
-        btn.disabled = false;
-        fileInput.value = '';
-        loadMaterials();
-        alert(`上传并解析成功：${result.material_type || '资料'}，权重 ${result.weight_level || 'C'} 级`);
+        const list = document.getElementById('materials-list');
+        setButtonLoading(btn, true, '解析中...');
+        list.innerHTML = renderLoadingState('正在解析资料', '正在抽取页码、片段和本地检索索引。');
+        try {
+            const res = await fetch(`/api/courses/${currentCourseId}/materials/upload`, {
+                method: 'POST',
+                body: formData
+            });
+            const result = await res.json();
+            if (!res.ok || result.error) throw new Error(result.error || '上传解析失败');
+            fileInput.value = '';
+            await loadMaterials();
+        } catch (err) {
+            list.innerHTML = renderErrorState('上传解析失败', err.message);
+        } finally {
+            setButtonLoading(btn, false);
+        }
     });
 
     // Action Buttons
     document.getElementById('btn-generate-map').addEventListener('click', async (e) => {
-        const originalText = e.target.innerText;
-        e.target.innerText = '后台生成中...';
-        e.target.disabled = true;
+        const button = e.currentTarget;
+        setButtonLoading(button, true, '生成中...');
+        document.getElementById('concept-graph-panel').innerHTML = renderLoadingState('正在生成知识地图', '正在更新课程画像、抽取考点并同步概念关系。');
+        document.getElementById('knowledge-map-list').innerHTML = renderLoadingState('等待考点结构', '后台任务完成后会自动刷新。');
         try {
-            const data = await startCourseJob('generate-knowledge-map', {}, { label: '知识地图' });
-            const list = document.getElementById('knowledge-map-list');
-            list.innerHTML = data.map(node => `
-                <div class="glass-panel">
-                    <h4 class="text-accent">[${node.importance || 'B'}] ${node.name}</h4>
-                    <p class="mt-4">${node.summary}</p>
-                    <p class="text-secondary mt-4" style="font-size:0.9rem;">题型：${(node.possible_question_types || []).join(' / ') || '简答'}</p>
-                    <div class="mt-4">${renderSourceRefs(node.source_refs || [], node.name)}</div>
-                </div>
-            `).join('');
+            await startCourseJob('generate-knowledge-map', {}, { label: '知识地图' });
+            await loadKnowledgeMap();
             loadDashboard();
         } catch (err) {
-            alert(`知识地图生成失败：${err.message}`);
+            document.getElementById('concept-graph-panel').innerHTML = renderErrorState('知识地图生成失败', err.message);
+            document.getElementById('knowledge-map-list').innerHTML = '';
         } finally {
-            e.target.innerText = originalText;
-            e.target.disabled = false;
+            setButtonLoading(button, false);
         }
     });
 
     document.getElementById('btn-generate-plan').addEventListener('click', async (e) => {
-        const originalText = e.target.innerText;
-        e.target.innerText = '后台排程中...';
-        e.target.disabled = true;
+        const button = e.currentTarget;
+        setButtonLoading(button, true, '排程中...');
+        const div = document.getElementById('plan-result');
+        div.style.display = 'block';
+        div.innerHTML = renderLoadingState('正在生成突击计划', '正在把目标分数、剩余时间和当前基础拆成行动清单。');
         const req = {
             time_left: document.getElementById('plan-time').value,
             target_score: document.getElementById('plan-score').value,
@@ -1073,94 +1195,93 @@ function setupForms() {
         };
         try {
             const data = await startCourseJob('generate-study-plan', req, { label: '突击计划' });
-            const div = document.getElementById('plan-result');
-            div.style.display = 'block';
             div.innerHTML = marked.parse(data.plan?.plan_markdown || data.plan || '');
         } catch (err) {
-            alert(`突击计划生成失败：${err.message}`);
+            div.innerHTML = renderErrorState('突击计划生成失败', err.message);
         } finally {
-            e.target.innerText = originalText;
-            e.target.disabled = false;
+            setButtonLoading(button, false);
         }
     });
 
     document.getElementById('btn-generate-questions').addEventListener('click', async (e) => {
-        e.target.innerText = '后台构建中...';
-        e.target.disabled = true;
+        const button = e.currentTarget;
+        setButtonLoading(button, true, '构建中...');
+        document.getElementById('practice-empty').innerHTML = renderLoadingState('正在生成题库', '正在按知识地图和资料证据生成可判分题目。');
+        document.getElementById('practice-empty').style.display = 'block';
         try {
             await startCourseJob('generate-questions', {}, { label: '题库生成' });
             await loadPracticeEngine();
-            e.target.innerText = '重新生成题库';
         } catch (err) {
-            alert(`题库生成失败：${err.message}`);
-            e.target.innerText = '生成/刷新题库';
+            document.getElementById('practice-empty').innerHTML = renderErrorState('题库生成失败', err.message);
         } finally {
-            e.target.disabled = false;
+            setButtonLoading(button, false, '重新生成题库');
         }
     });
 
     document.getElementById('btn-discover-resources').addEventListener('click', async (e) => {
-        e.target.innerText = '正在在线研究...';
-        e.target.disabled = true;
+        const button = e.currentTarget;
+        setButtonLoading(button, true, '研究中...');
+        document.getElementById('research-brief').innerHTML = renderLoadingState('正在在线研究', '正在检索并筛选外部资料，网络慢时可能需要几十秒。');
+        document.getElementById('resources-list').innerHTML = '';
         try {
             await startCourseJob('discover-resources', {}, { label: '在线研究' });
             await loadResources();
-            e.target.innerText = '重新研究';
         } catch (err) {
-            document.getElementById('resources-list').innerHTML = `<div class="glass-panel"><p class="text-danger">在线研究失败：${escapeHtml(err.message)}</p></div>`;
-            e.target.innerText = '开始在线研究';
+            document.getElementById('research-brief').innerHTML = '';
+            document.getElementById('resources-list').innerHTML = `<div class="glass-panel">${renderErrorState('在线研究失败', err.message)}</div>`;
         } finally {
-            e.target.disabled = false;
+            setButtonLoading(button, false, '重新研究');
         }
     });
 
     document.getElementById('btn-generate-strategy').addEventListener('click', async (e) => {
-        e.target.innerText = '后台生成中...';
-        e.target.disabled = true;
+        const button = e.currentTarget;
+        setButtonLoading(button, true, '生成中...');
+        const target = document.getElementById('strategy-result');
+        target.innerHTML = renderLoadingState('正在生成考试策略', '正在判断资料可信度、题型结构和冲分阶梯。');
         try {
             const data = await startCourseJob('generate-exam-strategy', {}, { label: '考试策略' });
-            document.getElementById('strategy-result').innerHTML = renderExamStrategy(data);
+            target.innerHTML = renderExamStrategy(data);
         } catch (err) {
-            alert(`考试策略生成失败：${err.message}`);
+            target.innerHTML = renderErrorState('考试策略生成失败', err.message);
         } finally {
-            e.target.innerText = '生成策略';
-            e.target.disabled = false;
+            setButtonLoading(button, false, '生成策略');
         }
     });
 
     document.getElementById('btn-generate-open-book').addEventListener('click', async (e) => {
-        e.target.innerText = '后台生成中...';
-        e.target.disabled = true;
+        const button = e.currentTarget;
+        setButtonLoading(button, true, '生成中...');
+        const target = document.getElementById('open-book-result');
+        target.innerHTML = renderLoadingState('正在生成开卷索引', '正在整理考点关键词、页码、定位时间和可能问法。');
         try {
             const data = await startCourseJob('generate-open-book-index', {}, { label: '开卷索引' });
-            document.getElementById('open-book-result').innerHTML = renderOpenBookIndex(data);
+            target.innerHTML = renderOpenBookIndex(data);
         } catch (err) {
-            alert(`开卷索引生成失败：${err.message}`);
+            target.innerHTML = renderErrorState('开卷索引生成失败', err.message);
         } finally {
-            e.target.innerText = '生成索引';
-            e.target.disabled = false;
+            setButtonLoading(button, false, '生成索引');
         }
     });
 
     document.getElementById('btn-generate-pack').addEventListener('click', async (e) => {
-        e.target.innerText = '后台提炼中...';
-        e.target.disabled = true;
+        const button = e.currentTarget;
+        setButtonLoading(button, true, '提炼中...');
+        const div = document.getElementById('pack-result');
+        div.style.display = 'block';
+        div.innerHTML = renderLoadingState('正在提炼考前抢救包', '正在收拢策略、考点、错题、开卷索引和补课建议。');
         try {
             const data = await startCourseJob('generate-exam-pack', {}, { label: '考前包' });
-            const div = document.getElementById('pack-result');
-            div.style.display = 'block';
             const markdown = data.markdown || data.pack_markdown || data.content_markdown || '';
             if (document.body.classList.contains('panic-mode')) {
                 div.innerHTML = `<div class="panic-card p-4"><h3>极速突击精华</h3>${marked.parse(markdown)}</div>`;
             } else {
                 div.innerHTML = marked.parse(markdown);
             }
-            e.target.innerText = '提炼完成';
         } catch (err) {
-            alert(`考前包生成失败：${err.message}`);
-            e.target.innerText = '一键提炼打印版';
+            div.innerHTML = renderErrorState('考前包生成失败', err.message);
         } finally {
-            e.target.disabled = false;
+            setButtonLoading(button, false, '一键提炼打印版');
         }
     });
 
@@ -1206,26 +1327,33 @@ function setupForms() {
         const ans = document.getElementById('tb-user-answer').value;
         if (!ans.trim() || !q) return;
 
-        e.target.innerText = '智能批改中...';
-        const res = await fetch(`/api/questions/${q.id}/submit-answer`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({answer: ans})
-        });
-        const data = await res.json();
-        
+        const button = e.currentTarget;
         const resDiv = document.getElementById('tb-result');
-        const isGood = data.score >= 7.0;
-        resDiv.innerHTML = `
-            <div class="feedback-bubble ${isGood ? '' : 'danger'}">
-                <div style="font-weight:700;font-size:1.2rem;">得分: ${data.score} / 10</div>
-                <p class="mt-4">${data.feedback}</p>
-                ${data.missing_points.length > 0 ? `<p class="mt-4" style="color:var(--danger)">缺失采分点: ${data.missing_points.join(', ')}</p>` : ''}
-            </div>
-        `;
-        e.target.innerText = '重新提交';
-        document.getElementById('flashcard').classList.add('is-flipped');
-        document.getElementById('fc-actions').classList.add('visible');
+        setButtonLoading(button, true, '判分中...');
+        resDiv.innerHTML = renderLoadingState('正在判分', '正在按参考答案和采分点评估你的答案。');
+        try {
+            const res = await fetch(`/api/questions/${q.id}/submit-answer`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({answer: ans})
+            });
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.error || '判分失败');
+            const isGood = data.score >= 7.0;
+            resDiv.innerHTML = `
+                <div class="feedback-bubble ${isGood ? '' : 'danger'}">
+                    <div style="font-weight:700;font-size:1.2rem;">得分: ${data.score} / 10</div>
+                    <p class="mt-4">${escapeHtml(data.feedback || '')}</p>
+                    ${data.missing_points && data.missing_points.length > 0 ? `<p class="mt-4" style="color:var(--danger)">缺失采分点: ${data.missing_points.map(escapeHtml).join(', ')}</p>` : ''}
+                </div>
+            `;
+            document.getElementById('flashcard').classList.add('is-flipped');
+            document.getElementById('fc-actions').classList.add('visible');
+        } catch (err) {
+            resDiv.innerHTML = renderErrorState('判分失败', err.message);
+        } finally {
+            setButtonLoading(button, false, '重新提交');
+        }
     });
 }
 
@@ -1261,6 +1389,7 @@ async function deleteCurrentCourse() {
 async function loadCourses() {
     const res = await fetch('/api/courses');
     const courses = await res.json();
+    if (!res.ok || courses.error) throw new Error(courses.error || '读取课程失败');
     coursesById = new Map(courses.map(course => [course.id, course]));
     const selector = document.getElementById('course-selector');
     const homeSelector = document.getElementById('home-course-selector');
@@ -1281,9 +1410,15 @@ function populateCourseSelect(selector, courses, placeholder) {
 }
 
 async function loadDashboard() {
-    const res = await fetch(`/api/courses/${currentCourseId}/dashboard`);
-    if(!res.ok) return;
-    const data = await res.json();
+    let data;
+    try {
+        const res = await fetch(`/api/courses/${currentCourseId}/dashboard`);
+        data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || '读取指挥中心失败');
+    } catch (err) {
+        document.getElementById('war-room-panel').innerHTML = `<div class="glass-panel compact-panel">${renderErrorState('指挥中心读取失败', err.message)}</div>`;
+        return;
+    }
     
     document.getElementById('dash-course-name').innerText = data.course_name;
     document.getElementById('dash-countdown').innerText = formatCountdown(data.days_until_exam);
@@ -1329,7 +1464,7 @@ async function loadAdaptivePanel() {
         const data = await fetchLearningLoop();
         renderAdaptivePanel(data);
     } catch (err) {
-        panel.innerHTML = `<div class="glass-panel compact-panel"><p class="text-danger">自适应闭环读取失败：${escapeHtml(err.message)}</p></div>`;
+        panel.innerHTML = `<div class="glass-panel compact-panel">${renderErrorState('今日复习队列读取失败', err.message)}</div>`;
     }
 }
 
@@ -1362,12 +1497,12 @@ function renderAdaptivePanel(data) {
 async function loadLearningLoop() {
     const root = document.getElementById('learning-loop-root');
     if (!root || !currentCourseId) return;
-    root.innerHTML = '<div class="glass-panel compact-panel"><p class="text-secondary">正在刷新自适应复习队列...</p></div>';
+    root.innerHTML = `<div class="glass-panel compact-panel">${renderLoadingState('正在刷新今日复习队列', '正在计算到期复习、薄弱点和诊断抽查。')}</div>`;
     try {
         const data = await fetchLearningLoop();
         renderLearningLoop(data);
     } catch (err) {
-        root.innerHTML = `<div class="glass-panel compact-panel"><p class="text-danger">读取失败：${escapeHtml(err.message)}</p></div>`;
+        root.innerHTML = `<div class="glass-panel compact-panel">${renderErrorState('读取失败', err.message)}</div>`;
     }
 }
 
@@ -1499,6 +1634,277 @@ function renderDiagnosticCard(item) {
             ${item.source_refs && item.source_refs.length ? `<div>${renderSourceRefs(item.source_refs, item.topic)}</div>` : ''}
         </details>
     `;
+}
+
+async function loadKnowledgeMap() {
+    const graphPanel = document.getElementById('concept-graph-panel');
+    const list = document.getElementById('knowledge-map-list');
+    if (!graphPanel || !list || !currentCourseId) return;
+
+    graphPanel.innerHTML = `<div class="glass-panel compact-panel">${renderLoadingState('正在读取概念图谱', '正在同步概念节点、关系和证据覆盖。')}</div>`;
+    list.innerHTML = `<div class="glass-panel compact-panel">${renderLoadingState('正在读取考点列表', '正在加载核心知识点和来源证据。')}</div>`;
+
+    const [topicsResult, graphResult] = await Promise.allSettled([
+        fetchJson(`/api/courses/${currentCourseId}/knowledge-map`, '读取知识地图失败'),
+        fetchJson(`/api/courses/${currentCourseId}/concept-graph`, '读取概念图谱失败')
+    ]);
+
+    if (topicsResult.status === 'fulfilled') {
+        renderKnowledgeMapTopics(topicsResult.value || []);
+    } else {
+        list.innerHTML = `<div class="glass-panel compact-panel">${renderErrorState('知识地图读取失败', topicsResult.reason.message)}</div>`;
+    }
+
+    if (graphResult.status === 'fulfilled') {
+        renderConceptGraph(graphResult.value || {});
+    } else {
+        graphPanel.innerHTML = `<div class="glass-panel compact-panel">${renderErrorState('概念图谱读取失败', graphResult.reason.message)}</div>`;
+    }
+}
+
+async function fetchJson(url, fallbackMessage) {
+    const res = await fetch(url);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) throw new Error(data.error || fallbackMessage);
+    return data;
+}
+
+function renderKnowledgeMapTopics(topics) {
+    const list = document.getElementById('knowledge-map-list');
+    if (!list) return;
+    if (!topics.length) {
+        list.innerHTML = `
+            <div class="glass-panel compact-panel empty-state">
+                <strong>还没有考点结构</strong>
+                <p class="text-secondary">先上传课程资料，再点击“提取核心知识点”。</p>
+            </div>
+        `;
+        return;
+    }
+    list.innerHTML = topics.map(topic => `
+        <article class="glass-panel topic-map-card">
+            <div class="topic-map-head">
+                <span class="importance-badge">${escapeHtml(topic.importance || 'B')}</span>
+                <div>
+                    <h4>${escapeHtml(topic.name || '未命名考点')}</h4>
+                    <small>${escapeHtml(topic.category || '核心考点')} · 掌握 ${Number(topic.mastery_score || 0).toFixed(1)} / 5</small>
+                </div>
+            </div>
+            <p>${escapeHtml(compactText(topic.summary || topic.exam_answer_short || '暂无摘要。', 130))}</p>
+            <div class="topic-map-meta">
+                ${renderMiniList('题型', topic.possible_question_types || [])}
+                ${renderMiniList('易错', topic.common_mistakes || [])}
+            </div>
+            ${topic.exam_answer_short ? `<div class="topic-answer-short">${escapeHtml(topic.exam_answer_short)}</div>` : ''}
+            <div>${renderSourceRefs(topic.source_refs || [], topic.name)}</div>
+        </article>
+    `).join('');
+}
+
+function renderConceptGraph(graph) {
+    const panel = document.getElementById('concept-graph-panel');
+    if (!panel) return;
+    const nodes = graph.nodes || [];
+    const relations = graph.relations || [];
+    const weakNodes = graph.weak_nodes || [];
+    const summary = graph.summary || {};
+    const actions = graph.next_actions || [];
+
+    if (!nodes.length) {
+        panel.innerHTML = `
+            <section class="glass-panel compact-panel concept-empty">
+                <div>
+                    <h4>概念图谱</h4>
+                    <p class="text-secondary">生成知识地图后，系统会把考点转成可追踪的概念节点、证据覆盖和概念关系。</p>
+                </div>
+                <button class="btn btn-secondary" onclick="handleTask('knowledge-map')">生成知识地图</button>
+            </section>
+        `;
+        return;
+    }
+
+    panel.innerHTML = `
+        <section class="glass-panel compact-panel concept-overview">
+            <div class="index-toolbar">
+                <div>
+                    <h3>概念图谱</h3>
+                    <p class="text-secondary">从考点、证据和关系判断复习顺序。</p>
+                </div>
+                <button class="btn btn-secondary" onclick="refreshConceptGraphOnly(this)">重建概念关系</button>
+            </div>
+            <div class="concept-summary-grid">
+                ${renderConceptMetric('概念节点', summary.node_count ?? nodes.length)}
+                ${renderConceptMetric('关系边', summary.relation_count ?? relations.length)}
+                ${renderConceptMetric('平均覆盖', formatPercent(summary.avg_coverage))}
+                ${renderConceptMetric('薄弱节点', summary.weak_count ?? weakNodes.length)}
+            </div>
+            <div class="concept-action-row">
+                ${actions.map(action => `
+                    <button class="task-button" onclick="handleTask('${escapeHtml(action.type)}')">${escapeHtml(action.title)}</button>
+                `).join('') || '<span class="text-secondary">暂无额外动作。</span>'}
+            </div>
+        </section>
+
+        <section class="concept-graph-grid">
+            <div class="glass-panel compact-panel">
+                <h4>薄弱优先</h4>
+                <div class="weak-concept-list">
+                    ${weakNodes.length ? weakNodes.map(renderWeakConcept).join('') : '<p class="text-secondary">当前没有明显低覆盖或低掌握节点。</p>'}
+                </div>
+            </div>
+            <div class="glass-panel compact-panel">
+                <h4>高权重关系</h4>
+                <div class="concept-relation-list">
+                    ${relations.length ? relations.slice(0, 8).map(renderConceptRelation).join('') : '<p class="text-secondary">暂未发现强关系；补充更多资料或生成更完整的知识地图后会更稳定。</p>'}
+                </div>
+            </div>
+        </section>
+
+        <section class="concept-node-grid">
+            ${nodes.map(renderConceptNode).join('')}
+        </section>
+    `;
+}
+
+function renderConceptMetric(label, value) {
+    return `
+        <div class="concept-metric">
+            <strong>${escapeHtml(value)}</strong>
+            <span>${escapeHtml(label)}</span>
+        </div>
+    `;
+}
+
+function renderWeakConcept(node) {
+    return `
+        <article class="weak-concept-row">
+            <span class="importance-badge">${escapeHtml(node.importance || 'B')}</span>
+            <div>
+                <strong>${escapeHtml(node.name || '未命名概念')}</strong>
+                <small>${coverageLabel(node.coverage_level || node.confidence)} · 覆盖 ${formatPercent(node.coverage_score)} · 掌握 ${Number(node.mastery_score || 0).toFixed(1)} / 5</small>
+            </div>
+        </article>
+    `;
+}
+
+function renderConceptRelation(relation) {
+    return `
+        <article class="concept-relation-row">
+            <div>
+                <strong>${escapeHtml(relation.source_name || '概念')}</strong>
+                <span>${escapeHtml(relationLabel(relation.relation_type))}</span>
+                <strong>${escapeHtml(relation.target_name || '概念')}</strong>
+            </div>
+            <small>强度 ${formatPercent(relation.weight)}</small>
+        </article>
+    `;
+}
+
+function renderConceptNode(node) {
+    const metadata = node.metadata || {};
+    const refs = (node.evidence || []).map(item => conceptEvidenceToSourceRef(item, node));
+    return `
+        <article class="glass-panel concept-node-card">
+            <div class="concept-node-head">
+                <span class="importance-badge">${escapeHtml(node.importance || 'B')}</span>
+                <div>
+                    <h4>${escapeHtml(node.name || '未命名概念')}</h4>
+                    <small>${escapeHtml(node.category || '核心考点')} · ${coverageLabel(node.coverage_level || node.confidence)}</small>
+                </div>
+                <span class="coverage-badge ${coverageClass(node.coverage_level || node.confidence)}">${formatPercent(node.coverage_score)}</span>
+            </div>
+            <p>${escapeHtml(compactText(metadata.summary || metadata.exam_answer_short || '暂无摘要。', 130))}</p>
+            <div class="concept-node-stats">
+                <span>证据 ${Number(node.evidence_count || refs.length || 0)}</span>
+                <span>掌握 ${Number(node.mastery_score || 0).toFixed(1)} / 5</span>
+                <span>${escapeHtml((metadata.possible_question_types || []).slice(0, 2).join(' / ') || '题型待定')}</span>
+            </div>
+            <div class="concept-node-evidence">${renderSourceRefs(refs, node.name)}</div>
+            <div class="concept-node-actions">
+                ${(node.next_actions || []).map(action => `
+                    <button class="task-button" onclick="handleTask('${escapeHtml(action.type)}')">${escapeHtml(action.title)}</button>
+                `).join('')}
+            </div>
+        </article>
+    `;
+}
+
+function conceptEvidenceToSourceRef(item, node) {
+    return {
+        topic: node.name || '',
+        importance: node.importance || '',
+        citation_id: item.id || '',
+        chunk_id: item.chunk_id || '',
+        material_id: item.material_id || '',
+        material: item.material || '资料',
+        page: item.page_number || 1,
+        page_number: item.page_number || 1,
+        weight: item.weight_level || 'C',
+        snippet: item.quote || '',
+        quote: item.quote || '',
+        verifier_status: item.verifier_status || '',
+        confidence: item.coverage_score ?? ''
+    };
+}
+
+function renderMiniList(label, list) {
+    const values = (list || []).filter(Boolean).slice(0, 3);
+    if (!values.length) return '';
+    return `
+        <div class="topic-mini-list">
+            <span>${escapeHtml(label)}</span>
+            <strong>${values.map(item => escapeHtml(item)).join(' / ')}</strong>
+        </div>
+    `;
+}
+
+function formatPercent(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '0%';
+    return `${Math.round(Math.max(0, Math.min(1, number)) * 100)}%`;
+}
+
+function coverageLabel(level) {
+    if (level === 'strong') return '证据强覆盖';
+    if (level === 'medium') return '证据中覆盖';
+    if (level === 'weak') return '证据弱覆盖';
+    if (level === 'missing') return '缺证据';
+    return '覆盖待定';
+}
+
+function coverageClass(level) {
+    if (level === 'strong') return 'is-strong';
+    if (level === 'medium') return 'is-medium';
+    if (level === 'weak') return 'is-weak';
+    if (level === 'missing') return 'is-missing';
+    return '';
+}
+
+function relationLabel(type) {
+    if (type === 'supports') return '支撑';
+    if (type === 'depends_on') return '依赖';
+    if (type === 'co_evidence') return '同证据';
+    return '相关';
+}
+
+window.refreshConceptGraphOnly = async function(button) {
+    if (!currentCourseId) return;
+    const originalText = button ? button.innerText : '';
+    if (button) {
+        button.disabled = true;
+        button.innerText = '重建中...';
+    }
+    try {
+        await startCourseJob('generate-concept-graph', {}, { label: '概念图谱' });
+        await loadKnowledgeMap();
+    } catch (err) {
+        document.getElementById('concept-graph-panel').innerHTML = renderErrorState('概念图谱重建失败', err.message);
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.innerText = originalText;
+        }
+    }
 }
 
 window.submitReviewItem = async function(itemId, score, button) {
@@ -1649,20 +2055,30 @@ async function loadMistakes() {
 
 async function loadExamStrategy(force = false) {
     const endpoint = force ? 'generate-exam-strategy' : 'exam-strategy';
-    const res = await fetch(`/api/courses/${currentCourseId}/${endpoint}`, force ? {method: 'POST'} : undefined);
-    if (!res.ok) return;
-    const data = await res.json();
     const target = document.getElementById('strategy-result');
-    target.innerHTML = renderExamStrategy(data);
+    target.innerHTML = renderLoadingState('正在读取考试策略', '正在加载资料可信度、题型结构和冲分建议。');
+    try {
+        const res = await fetch(`/api/courses/${currentCourseId}/${endpoint}`, force ? {method: 'POST'} : undefined);
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || '读取考试策略失败');
+        target.innerHTML = renderExamStrategy(data);
+    } catch (err) {
+        target.innerHTML = renderErrorState('考试策略读取失败', err.message);
+    }
 }
 
 async function loadOpenBookIndex(force = false) {
     const endpoint = force ? 'generate-open-book-index' : 'open-book-index';
-    const res = await fetch(`/api/courses/${currentCourseId}/${endpoint}`, force ? {method: 'POST'} : undefined);
-    if (!res.ok) return;
-    const data = await res.json();
     const target = document.getElementById('open-book-result');
-    target.innerHTML = renderOpenBookIndex(data);
+    target.innerHTML = renderLoadingState('正在读取开卷索引', '正在加载关键词、页码和现场定位表。');
+    try {
+        const res = await fetch(`/api/courses/${currentCourseId}/${endpoint}`, force ? {method: 'POST'} : undefined);
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || '读取开卷索引失败');
+        target.innerHTML = renderOpenBookIndex(data);
+    } catch (err) {
+        target.innerHTML = renderErrorState('开卷索引读取失败', err.message);
+    }
 }
 
 // Flashcard Engine Logic

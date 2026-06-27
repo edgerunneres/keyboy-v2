@@ -60,6 +60,46 @@ print(data)
 
 print("4. Generate Knowledge Map")
 status, data = request("POST", f"/courses/{course_id}/generate-knowledge-map")
+assert status == 200, data
+assert isinstance(data, list), data
+assert data, data
+print(data)
+
+print("4b. Fetch Concept Graph")
+status, data = request("GET", f"/courses/{course_id}/concept-graph")
+assert status == 200, data
+assert isinstance(data, dict), data
+assert isinstance(data.get("nodes"), list), data
+assert isinstance(data.get("relations"), list), data
+assert isinstance(data.get("summary"), dict), data
+assert isinstance(data.get("weak_nodes"), list), data
+assert isinstance(data.get("next_actions"), list), data
+summary = data["summary"]
+assert summary.get("node_count") == len(data["nodes"]), data
+assert summary.get("node_count", 0) >= 1, data
+assert summary.get("relation_count") == len(data["relations"]), data
+assert "avg_coverage" in summary, data
+assert "high_priority_count" in summary, data
+assert data["next_actions"], data
+concept_node = data["nodes"][0]
+assert concept_node.get("id"), concept_node
+assert concept_node.get("topic_id"), concept_node
+assert concept_node.get("name"), concept_node
+assert concept_node.get("coverage_level") in {"strong", "medium", "weak", "missing"}, concept_node
+assert isinstance(concept_node.get("metadata"), dict), concept_node
+assert isinstance(concept_node.get("evidence"), list), concept_node
+assert concept_node.get("next_actions"), concept_node
+if concept_node["evidence"]:
+    evidence = concept_node["evidence"][0]
+    assert evidence.get("material"), evidence
+    assert evidence.get("page_number"), evidence
+    assert evidence.get("quote"), evidence
+    assert evidence.get("verifier_status"), evidence
+concept_graph_counts = {
+    "nodes": summary["node_count"],
+    "relations": summary["relation_count"],
+    "evidence": sum(len(node.get("evidence") or []) for node in data["nodes"]),
+}
 print(data)
 
 print("5. Generate Study Plan")
@@ -187,6 +227,20 @@ print("18. Delete Test Course")
 status, data = request("DELETE", f"/courses/{course_id}")
 assert status == 200, data
 assert data["status"] == "deleted", data
+assert data["course_id"] == course_id, data
+assert isinstance(data.get("removed_files"), int), data
+assert data.get("file_errors") == [], data
+deleted = data.get("deleted")
+assert isinstance(deleted, dict), data
+assert deleted.get("Course") == 1, data
+assert deleted.get("Material", 0) >= 1, data
+assert deleted.get("DocumentPage", 0) >= 1, data
+assert deleted.get("Chunk", 0) >= 1, data
+assert "ChunkFTS" in deleted, data
+assert "ChunkEmbedding" in deleted, data
+assert deleted.get("ConceptNode", 0) >= concept_graph_counts["nodes"], data
+assert deleted.get("ConceptRelation", 0) >= concept_graph_counts["relations"], data
+assert deleted.get("ConceptEvidence", 0) >= concept_graph_counts["evidence"], data
 print(data)
 
 print("All tests passed!")

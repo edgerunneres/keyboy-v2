@@ -302,51 +302,64 @@ def local_topics_from_chunks(course_id: str, limit: int = 8) -> list[dict[str, A
 
 
 def insert_topics(course_id: str, topics: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    db.execute("DELETE FROM Topic WHERE course_id = ?", (course_id,))
     inserted: list[dict[str, Any]] = []
-    for topic in topics:
-        name = topic.get("name") or topic.get("topic") or "未命名知识点"
-        if is_noise_topic(str(name)):
-            continue
-        topic_id = db.generate_id()
-        normalized = {
-            "id": topic_id,
-            "name": name,
-            "category": topic.get("category") or "核心考点",
-            "importance": (topic.get("importance") or "B").upper(),
-            "summary": topic.get("summary") or "",
-            "exam_answer_short": topic.get("exam_answer_short") or topic.get("short_answer") or "",
-            "exam_answer_full": topic.get("exam_answer_full") or topic.get("answer") or topic.get("summary") or "",
-            "mastery_score": float(topic.get("mastery_score") or 0),
-            "source_refs": topic.get("source_refs") or [],
-            "possible_question_types": topic.get("possible_question_types") or ["简答"],
-            "common_mistakes": topic.get("common_mistakes") or [],
-        }
-        db.execute(
-            """
-            INSERT INTO Topic (
-                id, course_id, name, category, importance, summary, exam_answer_short,
-                exam_answer_full, mastery_score, source_refs_json,
-                possible_question_types_json, common_mistakes_json
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                topic_id,
-                course_id,
-                normalized["name"],
-                normalized["category"],
-                normalized["importance"],
-                normalized["summary"],
-                normalized["exam_answer_short"],
-                normalized["exam_answer_full"],
-                normalized["mastery_score"],
-                json_dumps(normalized["source_refs"]),
-                json_dumps(normalized["possible_question_types"]),
-                json_dumps(normalized["common_mistakes"]),
-            ),
+    with db.transaction() as conn:
+        conn.execute("DELETE FROM ConceptEvidence WHERE course_id = ?", (course_id,))
+        conn.execute("DELETE FROM ConceptRelation WHERE course_id = ?", (course_id,))
+        conn.execute("DELETE FROM ConceptNode WHERE course_id = ?", (course_id,))
+        conn.execute(
+            "DELETE FROM ReviewItem WHERE course_id = ? AND (topic_id IS NOT NULL OR item_type = 'topic')",
+            (course_id,),
         )
-        inserted.append(normalized)
+        conn.execute("DELETE FROM Topic WHERE course_id = ?", (course_id,))
+
+        for topic in topics:
+            name = topic.get("name") or topic.get("topic") or "未命名知识点"
+            if is_noise_topic(str(name)):
+                continue
+            topic_id = db.generate_id()
+            normalized = {
+                "id": topic_id,
+                "name": name,
+                "category": topic.get("category") or "核心考点",
+                "importance": (topic.get("importance") or "B").upper(),
+                "summary": topic.get("summary") or "",
+                "exam_answer_short": topic.get("exam_answer_short") or topic.get("short_answer") or "",
+                "exam_answer_full": topic.get("exam_answer_full") or topic.get("answer") or topic.get("summary") or "",
+                "mastery_score": float(topic.get("mastery_score") or 0),
+                "source_refs": topic.get("source_refs") or [],
+                "possible_question_types": topic.get("possible_question_types") or ["简答"],
+                "common_mistakes": topic.get("common_mistakes") or [],
+            }
+            conn.execute(
+                """
+                INSERT INTO Topic (
+                    id, course_id, name, category, importance, summary, exam_answer_short,
+                    exam_answer_full, mastery_score, source_refs_json,
+                    possible_question_types_json, common_mistakes_json
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    topic_id,
+                    course_id,
+                    normalized["name"],
+                    normalized["category"],
+                    normalized["importance"],
+                    normalized["summary"],
+                    normalized["exam_answer_short"],
+                    normalized["exam_answer_full"],
+                    normalized["mastery_score"],
+                    json_dumps(normalized["source_refs"]),
+                    json_dumps(normalized["possible_question_types"]),
+                    json_dumps(normalized["common_mistakes"]),
+                ),
+            )
+            inserted.append(normalized)
+    if inserted:
+        from . import concept_graph
+
+        concept_graph.sync_concept_graph(course_id)
     return inserted
 
 
@@ -1024,10 +1037,10 @@ class SourceQAAgent:
 class StudyArtifactAgent:
     TYPE_LABELS = {
         "study_guide": "结构化笔记",
-        "flashcards": "闪卡",
-        "quiz": "小测验",
-        "mind_map": "思维导图大纲",
-        "audio_script": "双人讲解稿",
+        "flashcards": "速记卡",
+        "quiz": "考点自测",
+        "mind_map": "考点关系图",
+        "audio_script": "讲解稿（可选）",
         "resource_digest": "网络资源摘要",
     }
 
@@ -2523,8 +2536,8 @@ class AdaptiveLearningAgent:
             (
                 db.generate_id(),
                 course_id,
-                topic_id,
-                question_id,
+                topic_id or None,
+                question_id or None,
                 item_type,
                 title,
                 prompt,

@@ -53,6 +53,10 @@ def _read_saved_settings() -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _has_env_api_key() -> bool:
+    return bool(os.getenv("KEYBOY_LLM_API_KEY") or os.getenv("DASHSCOPE_API_KEY") or os.getenv("OPENAI_API_KEY"))
+
+
 def _coerce_bool(value: Any, default: bool = False) -> bool:
     if value is None:
         return default
@@ -104,7 +108,6 @@ class LLMProvider:
             os.getenv("KEYBOY_LLM_API_KEY")
             or os.getenv("DASHSCOPE_API_KEY")
             or os.getenv("OPENAI_API_KEY")
-            or saved.get("api_key")
             or ""
         )
         self.base_url = (
@@ -151,7 +154,7 @@ class LLMProvider:
             return DASHSCOPE_DEFAULT_MODEL
         return "openai-compatible-model"
 
-    def configure(self, data: dict[str, Any], *, persist: bool = True) -> dict[str, Any]:
+    def configure(self, data: dict[str, Any], *, persist: bool = False) -> dict[str, Any]:
         provider = data.get("provider") or self.provider or "custom"
         if provider not in PROVIDER_PRESETS:
             provider = "custom"
@@ -193,11 +196,11 @@ class LLMProvider:
         return self.safe_settings()
 
     def save_settings(self) -> None:
+        """Persist only non-secret model preferences. API keys stay in env or memory."""
         path = _settings_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "provider": self.provider,
-            "api_key": self.api_key,
             "base_url": self.base_url,
             "model": self.model,
             "embedding_model": self.embedding_model,
@@ -214,6 +217,8 @@ class LLMProvider:
             "provider_presets": PROVIDER_PRESETS,
             "api_key_set": bool(self.api_key),
             "api_key_preview": _mask_key(self.api_key),
+            "api_key_persistent": False,
+            "api_key_source": "environment" if _has_env_api_key() else ("runtime" if self.api_key else "none"),
             "base_url": self.base_url,
             "model": self.model,
             "embedding_model": self.embedding_model,
@@ -222,7 +227,8 @@ class LLMProvider:
             "per_source_limit": self.per_source_limit,
             "enable_thinking": self.enable_thinking,
             "enabled": self.enabled,
-            "settings_path": str(_settings_path()),
+            "settings_path": "",
+            "settings_persistence": "runtime_only",
         }
 
     def _chat_completions_url(self) -> str:

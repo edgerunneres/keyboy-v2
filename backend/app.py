@@ -4,6 +4,7 @@ import json
 import mimetypes
 import os
 import shutil
+import traceback
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, quote
@@ -11,6 +12,7 @@ from pathlib import Path
 import cgi
 
 from . import database as db
+from . import concept_graph
 from . import ingest
 from . import retrieval
 from .agents import KeyBoyV2System, classify_material, insert_topics, parse_topic_row, safe_json_load
@@ -118,7 +120,12 @@ def _run_course_action(course_id: str, action: str, payload: dict, progress) -> 
         progress(15, "更新课程画像")
         SYSTEM.profile_agent.generate(course_id)
         progress(55, "抽取知识地图")
-        return SYSTEM.map_agent.generate(course_id)
+        topics = SYSTEM.map_agent.generate(course_id)
+        progress(85, "同步概念图谱")
+        return topics
+    if action == "generate-concept-graph":
+        progress(45, "重建概念关系")
+        return concept_graph.sync_concept_graph(course_id)
     if action == "generate-study-plan":
         progress(35, "压缩复习时间线")
         return _generate_study_plan(course_id, payload)
@@ -149,6 +156,7 @@ def _start_course_job(course_id: str, action: str, payload: dict) -> dict:
     labels = {
         "generate-profile": "课程画像",
         "generate-knowledge-map": "知识地图",
+        "generate-concept-graph": "概念图谱",
         "generate-study-plan": "突击计划",
         "generate-study-artifact": "学习产物",
         "generate-questions": "题库生成",
@@ -408,6 +416,22 @@ class KeyBoyV2Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def handle_one_request(self) -> None:
+        try:
+            super().handle_one_request()
+        except Exception as exc:
+            traceback.print_exc()
+            try:
+                self._json(
+                    {
+                        "error": str(exc) or exc.__class__.__name__,
+                        "error_type": exc.__class__.__name__,
+                    },
+                    status=500,
+                )
+            except Exception:
+                pass
+
     def _text(self, content: str, *, filename: str | None = None, content_type: str = "text/plain; charset=utf-8") -> None:
         body = content.encode("utf-8")
         self.send_response(HTTPStatus.OK)
@@ -461,6 +485,11 @@ class KeyBoyV2Handler(BaseHTTPRequestHandler):
             course_id = path.split("/")[3]
             topics = db.query_all("SELECT * FROM Topic WHERE course_id = ?", (course_id,))
             self._json([parse_topic_row(topic) for topic in topics])
+            return
+
+        if path.startswith("/api/courses/") and path.endswith("/concept-graph"):
+            course_id = path.split("/")[3]
+            self._json(concept_graph.get_concept_graph(course_id))
             return
 
         if path.startswith("/api/courses/") and path.endswith("/questions"):
@@ -677,7 +706,7 @@ class KeyBoyV2Handler(BaseHTTPRequestHandler):
         if path == "/api/settings":
             length = int(self.headers.get("Content-Length", 0))
             data = json.loads(self.rfile.read(length) or b"{}")
-            settings = SYSTEM.llm.configure(data, persist=True)
+            settings = SYSTEM.llm.configure(data, persist=False)
             self._json({"status": "ok", "settings": settings})
             return
 

@@ -25,8 +25,8 @@
                     <a href="#" class="nav-item" data-target="dashboard" data-title="指挥中心"><span class="nav-index">01</span><span>指挥中心</span></a>
                     <a href="#" class="nav-item" data-target="materials" data-title="知识库"><span class="nav-index">02</span><span>知识库</span></a>
                     <a href="#" class="nav-item" data-target="source-chat" data-title="资料问答"><span class="nav-index">03</span><span>资料问答</span></a>
-                    <a href="#" class="nav-item" data-target="learning-loop" data-title="自适应复习"><span class="nav-index">04</span><span>自适应复习</span></a>
-                    <a href="#" class="nav-item" data-target="practice" data-title="沉浸式刷题"><span class="nav-index">05</span><span>沉浸式刷题</span></a>
+                    <a href="#" class="nav-item" data-target="learning-loop" data-title="今日复习队列"><span class="nav-index">04</span><span>今日复习队列</span></a>
+                    <a href="#" class="nav-item" data-target="practice" data-title="刷题测验"><span class="nav-index">05</span><span>刷题测验</span></a>
                 </div>
                 <details class="nav-disclosure">
                     <summary>深度工具</summary>
@@ -34,7 +34,7 @@
                         <a href="#" class="nav-item" data-target="knowledge-map" data-title="知识地图"><span class="nav-index">A</span><span>知识地图</span></a>
                         <a href="#" class="nav-item" data-target="mistakes" data-title="错题靶场"><span class="nav-index">B</span><span>错题靶场</span></a>
                         <a href="#" class="nav-item" data-target="resources" data-title="资源研究"><span class="nav-index">C</span><span>资源研究</span></a>
-                        <a href="#" class="nav-item" data-target="studio" data-title="学习产物"><span class="nav-index">D</span><span>学习产物</span></a>
+                        <a href="#" class="nav-item" data-target="studio" data-title="考试材料"><span class="nav-index">D</span><span>考试材料</span></a>
                     </div>
                 </details>
                 <details class="nav-disclosure">
@@ -180,8 +180,8 @@
                 <div id="view-learning-loop" class="view">
                     <div class="view-head">
                         <div class="module-copy">
-                            <h3>自适应复习</h3>
-                            <p>系统根据剩余时间、掌握度、错题和间隔复习到期时间，自动决定今天先练什么。</p>
+                            <h3>今日复习队列</h3>
+                            <p>这是系统给你的“今天先练什么”队列：到期复习、薄弱点和诊断抽查都在这里，不再和刷题入口抢定位。</p>
                         </div>
                         <button id="btn-refresh-loop" class="btn btn-secondary">刷新队列</button>
                     </div>
@@ -195,7 +195,7 @@
                 <!-- Practice View (Immersive Flashcards) -->
                 <div id="view-practice" class="view">
                     <div class="flex justify-between items-center mb-4">
-                        <h3>沉浸式刷题引擎</h3>
+                        <h3>刷题测验</h3>
                         <button id="btn-generate-questions" class="btn btn-primary">生成/刷新题库</button>
                     </div>
                     
@@ -207,7 +207,7 @@
                                 <div class="flashcard-face flashcard-front">
                                     <div class="text-accent mb-4" id="fc-type">[题型] 难度</div>
                                     <div id="fc-question">题目加载中...</div>
-                                    <div class="text-secondary mt-4" style="font-size:0.9rem; font-weight:400;">点击翻转查看答案或自己口述</div>
+                                    <div class="text-secondary mt-4" style="font-size:0.9rem; font-weight:400;">先在下方写/默写答案，再翻面核对。</div>
                                 </div>
                                 <div class="flashcard-face flashcard-back">
                                     <div class="flashcard-back-content" id="fc-answer">
@@ -218,9 +218,10 @@
                         </div>
                         
                         <div class="glass-panel mt-4" id="fc-teach-back-section" style="max-width:800px; margin: 24px auto 0;">
-                            <h4 class="mb-4 text-secondary">Teach-back 检验 (你能用自己的话解释吗？)</h4>
-                            <textarea id="tb-user-answer" class="glass-textarea" rows="3" placeholder="输入你的理解，系统将进行智能判分..."></textarea>
-                            <button id="btn-submit-tb" class="btn btn-primary mt-4 w-full" style="width:100%">提交并翻牌</button>
+                            <h4 class="mb-4 text-secondary">写下你的答案</h4>
+                            <p class="text-secondary mb-4" style="font-size:0.86rem;">这里不是聊天框，是自测答题区。提交后系统会按采分点给分；只想看答案可以直接点上面的卡片翻面。</p>
+                            <textarea id="tb-user-answer" class="glass-textarea" rows="3" placeholder="按考试答案写：定义、作用、步骤、例子..."></textarea>
+                            <button id="btn-submit-tb" class="btn btn-primary mt-4 w-full" style="width:100%">提交判分并显示答案</button>
                             <div id="tb-result"></div>
                         </div>
 
@@ -296,10 +297,14 @@
                     <div class="view-head">
                         <div class="module-copy">
                             <h3>知识地图</h3>
-                            <p>把已上传资料压成“会考什么、怎么答、依据在哪”的考点结构。它负责理解结构，不负责考试现场翻页。</p>
+                            <p>定位：理解结构。用来知道“会考什么、怎么答、证据在哪”。考试现场翻页请用开卷索引，最后背诵/打印请用考前抢救包。</p>
                         </div>
-                        <button id="btn-generate-map" class="btn btn-primary">提取核心知识点</button>
+                        <div class="flex gap-4">
+                            <button id="btn-generate-map" class="btn btn-primary">提取核心知识点</button>
+                            <button id="btn-print-map" class="btn btn-secondary">打印知识地图</button>
+                        </div>
                     </div>
+                    <div id="concept-graph-panel" class="concept-graph-shell"></div>
                     <div id="knowledge-map-list" class="grid-list"></div>
                 </div>
 
@@ -307,9 +312,15 @@
                 <div id="view-studio" class="view">
                     <div class="view-head">
                         <div class="module-copy">
-                            <h3>学习产物</h3>
-                            <p>把课程资料一次性转成结构化笔记、闪卡、小测、思维导图大纲和双人讲解稿。所有产物都会保存，并进入考前包。</p>
+                            <h3>考试材料</h3>
+                            <p>这里只生成能直接复习的材料：笔记用于背，速记卡用于过概念，自测题用于查漏，关系图用于看考点连接。双人讲解稿不再作为核心入口。</p>
                         </div>
+                    </div>
+                    <div class="module-role-grid mb-4">
+                        <div><strong>结构化笔记</strong><span>把资料变成可背的答案框架。</span></div>
+                        <div><strong>速记卡</strong><span>临考前快速过概念，不替代刷题。</span></div>
+                        <div><strong>考点自测</strong><span>检查能不能写出采分点。</span></div>
+                        <div><strong>关系图</strong><span>看考点之间怎么连，不当背诵稿。</span></div>
                     </div>
                     <div class="studio-grid">
                         <button class="studio-card" data-artifact-type="study_guide">
@@ -319,23 +330,18 @@
                         </button>
                         <button class="studio-card" data-artifact-type="flashcards">
                             <span>CARDS</span>
-                            <strong>闪卡</strong>
-                            <p>适合临考前快速过一轮。</p>
+                            <strong>速记卡</strong>
+                            <p>正反面卡片，适合最后 20 分钟过概念。</p>
                         </button>
                         <button class="studio-card" data-artifact-type="quiz">
                             <span>QUIZ</span>
-                            <strong>小测验</strong>
-                            <p>按当前考点生成自测题。</p>
+                            <strong>考点自测</strong>
+                            <p>按采分点生成小测，不和刷题队列重复。</p>
                         </button>
                         <button class="studio-card" data-artifact-type="mind_map">
                             <span>MAP</span>
-                            <strong>思维导图大纲</strong>
-                            <p>用层级结构看清考点关系。</p>
-                        </button>
-                        <button class="studio-card" data-artifact-type="audio_script">
-                            <span>AUDIO</span>
-                            <strong>双人讲解稿</strong>
-                            <p>先用讲解稿模拟 NotebookLM 的音频概览。</p>
+                            <strong>考点关系图</strong>
+                            <p>生成可视化节点图，而不是纯大纲。</p>
                         </button>
                     </div>
                     <div id="artifact-status" class="feedback-bubble mt-4" style="display:none;"></div>
@@ -347,7 +353,7 @@
                     <div class="view-head">
                         <div class="module-copy">
                             <h3>考试策略</h3>
-                            <p>回答“这门课怎么拿分”：资料可信度、题型判断、冲分阶梯和当前最该做什么。</p>
+                            <p>定位：怎么拿分。它判断资料可信度、题型结构和冲分优先级；突击计划只负责把策略排进时间表。</p>
                         </div>
                         <button id="btn-generate-strategy" class="btn btn-primary">生成策略</button>
                     </div>
@@ -359,7 +365,7 @@
                     <div class="glass-panel">
                         <div class="module-copy">
                             <h3>突击计划</h3>
-                            <p>回答“接下来怎么排时间”：把考试策略拆成几小时或几天内的行动清单，不替代最终打印版考前包。</p>
+                            <p>定位：怎么安排时间。先看考试策略决定方向，再用这里把剩余 1 天/3 天/1 周切成行动清单。</p>
                         </div>
                         <div class="flex gap-4 mt-4" style="flex-wrap:wrap;">
                             <div class="form-group" style="flex:1;">
@@ -408,9 +414,12 @@
                     <div class="view-head">
                         <div class="module-copy">
                             <h3>开卷索引</h3>
-                            <p>回答“考试时翻哪一页”：把考点、关键词、资料页码和可能问法压成现场定位表。</p>
+                            <p>定位：考试现场翻页。它只关心关键词、页码和可能问法；不是知识结构，也不是最终背诵包。</p>
                         </div>
-                        <button id="btn-generate-open-book" class="btn btn-primary">生成索引</button>
+                        <div class="flex gap-4">
+                            <button id="btn-generate-open-book" class="btn btn-primary">生成索引</button>
+                            <button id="btn-print-open-book" class="btn btn-secondary">打印开卷索引</button>
+                        </div>
                     </div>
                     <div id="open-book-result" class="open-book-layout"></div>
                 </div>
@@ -433,7 +442,7 @@
                     <div class="view-head">
                         <div class="module-copy">
                             <h3>考前抢救包</h3>
-                            <p>回答“最后拿着什么背/打印”：把策略、地图、错题、开卷索引和网络补课结果压成临考材料。</p>
+                            <p>定位：最后拿着背和打印。它会收拢策略、知识地图、错题、开卷索引和补课资源，形成一份最终材料。</p>
                         </div>
                         <div class="flex gap-4">
                             <button id="btn-generate-pack" class="btn btn-primary">一键提炼打印版</button>
@@ -526,7 +535,7 @@
         <div class="modal-content glass-panel">
             <button type="button" class="modal-close" aria-label="关闭" onclick="document.getElementById('modal-settings').classList.remove('active')">×</button>
             <h3 class="text-gradient">系统设置</h3>
-            <p class="text-secondary mb-4" style="font-size:0.9rem;">配置 OpenAI-compatible 大模型接口。阿里云百炼/通义千问可直接使用下方预设；未配置时系统继续使用本地确定性 fallback。</p>
+            <p class="text-secondary mb-4" style="font-size:0.9rem;">配置 OpenAI-compatible 大模型接口。API Key 只保存在当前服务进程内，重启后会丢失；长期使用请改用环境变量。</p>
             <form id="form-settings">
                 <div class="form-group">
                     <label>平台预设</label>
@@ -537,9 +546,9 @@
                     </select>
                 </div>
                 <div class="form-group mt-4">
-                    <label>API Key</label>
+                    <label>API Key（仅本次运行）</label>
                     <input type="password" id="st-api-key" class="glass-input" placeholder="sk-... / 百炼 API Key">
-                    <p id="st-key-status" class="text-secondary mt-4" style="font-size:0.78rem;">未保存 API Key。留空保存时不会覆盖已保存 Key。</p>
+                    <p id="st-key-status" class="text-secondary mt-4" style="font-size:0.78rem;">不会写入本地文件。留空保存时不会覆盖当前运行中的 Key。</p>
                 </div>
                 <div class="form-group mt-4">
                     <label>Base URL</label>
@@ -550,8 +559,9 @@
                     <input type="text" id="st-model" class="glass-input" placeholder="qwen-plus">
                 </div>
                 <div class="form-group mt-4">
-                    <label>Embedding 模型名（可选）</label>
+                    <label>向量检索模型（高级，可留空）</label>
                     <input type="text" id="st-embedding-model" class="glass-input" placeholder="留空则使用本地离线向量">
+                    <p class="text-secondary mt-4" style="font-size:0.78rem;">它只影响“相似片段召回/证据搜索”的排序。看不懂就留空；留空会用本地 local-hash-v1。要用远端向量，可填服务商支持的 embeddings 模型名，例如 text-embedding-3-small 或百炼兼容的 embedding 模型，并配好 Base URL 和 API Key。</p>
                 </div>
                 <label class="setting-check mt-4">
                     <input type="checkbox" id="st-enable-thinking">
@@ -573,7 +583,7 @@
                 </div>
                 <p class="text-secondary mt-4" style="font-size:0.78rem;">推荐完整研究配置：模型超时 120 秒、在线源超时 25 秒、每源数量 10 条。模型超时是全局上限，高频生成动作会有任务级保护，超时后走本地兜底。</p>
                 <div id="settings-status" class="feedback-bubble mt-4" style="display:none;"></div>
-                <p class="text-secondary mt-4" style="font-size:0.78rem;">配置会保存在本机 <code>data/llm_settings.json</code>，该文件已加入 gitignore。</p>
+                <p class="text-secondary mt-4" style="font-size:0.78rem;">安全策略：界面配置只在当前后端进程生效，不再把 API Key 保存到 <code>data/llm_settings.json</code>。</p>
                 <div class="flex justify-between mt-4">
                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-settings').classList.remove('active')">取消</button>
                     <div class="flex gap-4">
